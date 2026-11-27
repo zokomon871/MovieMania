@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Globe, ChevronDown, Search, Check } from 'lucide-react';
 import { ICountry } from '@/lib/types';
@@ -18,16 +20,31 @@ export function CountryDropdown({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
+    if (!isOpen) return;
+    requestAnimationFrame(() => searchRef.current?.focus());
+
+    const handleMouse = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', handleMouse);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleMouse);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isOpen]);
 
   const fullList = [
     { code: 'ALL', name: 'All Countries (Global)', flag: '🌐', count: totalChannels },
@@ -35,33 +52,43 @@ export function CountryDropdown({
   ];
 
   const filtered = fullList.filter(
-    (c) => c.name.toLowerCase().includes(search.toLowerCase()) || c.code.toLowerCase().includes(search.toLowerCase())
+    (c) =>
+      c.name.toLowerCase().includes(search.toLowerCase()) ||
+      c.code.toLowerCase().includes(search.toLowerCase())
   );
 
   const active = fullList.find((c) => c.code === selectedCountry) || fullList[0];
 
   return (
-    <div className="country-filter-dropdown" ref={ref} style={{ position: 'relative' }}>
+    <div className="country-filter-dropdown" ref={ref}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        ref={triggerRef}
+        type="button"
+        onClick={() => setIsOpen((o) => !o)}
         className="country-dropdown-trigger"
-        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 14px', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '8px', color: '#fff', cursor: 'pointer' }}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label={`Filter by country: ${active.name}`}
       >
-        <Globe size={16} color="var(--accent)" />
-        <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{active.flag} {active.name}</span>
-        <ChevronDown size={14} color="var(--text-muted)" />
+        <Globe size={16} color="var(--accent-text)" aria-hidden="true" />
+        <span>
+          {active.flag} {active.name}
+        </span>
+        <ChevronDown size={14} color="var(--text-muted)" aria-hidden="true" />
       </button>
 
       {isOpen && (
-        <div className="country-dropdown-menu" style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, width: '280px', maxHeight: '320px', overflowY: 'auto', background: 'var(--bg-elevated)', border: '1px solid var(--border-hover)', borderRadius: '12px', padding: '8px', zIndex: 100, boxShadow: 'var(--shadow-xl)' }}>
-          <div style={{ position: 'relative', marginBottom: '8px' }}>
-            <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+        <div className="country-dropdown-menu" role="listbox" aria-label="Select country">
+          <div className="country-search-wrap">
+            <Search size={14} className="country-search-icon" aria-hidden="true" />
             <input
+              ref={searchRef}
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search countries..."
-              style={{ width: '100%', padding: '6px 10px 6px 30px', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '6px', color: '#fff', fontSize: '0.8rem' }}
+              aria-label="Search countries"
+              className="country-search-input"
             />
           </div>
 
@@ -71,14 +98,20 @@ export function CountryDropdown({
               return (
                 <button
                   key={c.code}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => {
                     onSelectCountry(c.code);
                     setIsOpen(false);
+                    triggerRef.current?.focus();
                   }}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: isSelected ? 'var(--accent-muted)' : 'transparent', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '0.8rem', cursor: 'pointer', textAlign: 'left' }}
+                  className={`country-option-btn ${isSelected ? 'selected' : ''}`}
                 >
-                  <span>{c.flag} {c.name}</span>
-                  {isSelected && <Check size={14} color="var(--accent)" />}
+                  <span>
+                    {c.flag} {c.name}
+                  </span>
+                  {isSelected && <Check size={14} color="var(--accent-text)" aria-hidden="true" />}
                 </button>
               );
             })}
@@ -88,4 +121,3 @@ export function CountryDropdown({
     </div>
   );
 }
-

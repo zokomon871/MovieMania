@@ -1,52 +1,57 @@
-import React from 'react';
+'use client';
+
+import React, { useId } from 'react';
 import { X, Keyboard } from 'lucide-react';
+import { AccessibleModal } from '@/components/common/AccessibleModal';
 
 interface ShortcutsModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
-  if (!isOpen) return null;
+const SHORTCUTS = [
+  { key: '⌘K / /', desc: 'Open global spotlight search' },
+  { key: 'Space / K', desc: 'Play / Pause live stream' },
+  { key: 'M', desc: 'Mute / Unmute audio' },
+  { key: '↑ / ↓', desc: 'Volume up / down' },
+  { key: 'N / P', desc: 'Next / Previous channel' },
+  { key: 'L', desc: 'Jump to live edge' },
+  { key: 'G', desc: 'Show / Hide channel guide' },
+  { key: 'F', desc: 'Toggle fullscreen (or double-click video)' },
+  { key: 'A', desc: 'Cycle picture size (Fit, Zoom, Stretch)' },
+  { key: 'Esc', desc: 'Close video player or dialog' },
+];
 
-  const shortcuts = [
-    { key: '/', desc: 'Focus Quick Search bar' },
-    { key: 'Space / K', desc: 'Play / Pause' },
-    { key: 'M', desc: 'Mute / Unmute audio' },
-    { key: '↑ / ↓', desc: 'Volume up / down' },
-    { key: 'N / P', desc: 'Next / Previous channel' },
-    { key: 'L', desc: 'Jump to live' },
-    { key: 'G', desc: 'Show / Hide channel guide' },
-    { key: 'F', desc: 'Toggle fullscreen (or double-click video)' },
-    { key: 'A', desc: 'Cycle picture size (Fit, Zoom, Stretch)' },
-    { key: 'Esc', desc: 'Close video player or popup modal' },
-  ];
+export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
+  const titleId = useId();
 
   return (
-    <div className="modal-backdrop" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ background: 'var(--bg-elevated)', borderRadius: '16px', border: '1px solid var(--border-hover)', padding: '24px', width: '100%', maxWidth: '440px', boxShadow: 'var(--shadow-xl)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#fff', fontSize: '1.1rem', fontWeight: 700 }}>
-            <Keyboard size={20} color="var(--accent)" />
-            Keyboard Shortcuts
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-            <X size={20} />
+    <AccessibleModal isOpen={isOpen} onClose={onClose} ariaLabelledBy={titleId}>
+      <div className="modal-card">
+        <div className="modal-header">
+          <h2 id={titleId} className="modal-title">
+            <Keyboard size={20} color="var(--accent-text)" aria-hidden="true" />
+            <span>Keyboard Shortcuts</span>
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="modal-close-btn"
+            aria-label="Close keyboard shortcuts"
+          >
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {shortcuts.map((s) => (
-            <div key={s.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border)' }}>
-              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{s.desc}</span>
-              <kbd style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', padding: '2px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 700 }}>
-                {s.key}
-              </kbd>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {SHORTCUTS.map((s) => (
+            <div key={s.key} className="shortcut-row">
+              <span className="shortcut-desc">{s.desc}</span>
+              <kbd className="shortcut-kbd">{s.key}</kbd>
             </div>
           ))}
         </div>
       </div>
-    </div>
+    </AccessibleModal>
   );
 }
-

@@ -3,10 +3,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Play, Search, Star, Keyboard, User, Sparkles, LogOut, ChevronDown, Check } from 'lucide-react';
+import {
+  Play,
+  Search,
+  Star,
+  Keyboard,
+  ChevronDown,
+  Tv,
+  Sparkles,
+  Film,
+  Layers,
+} from 'lucide-react';
 import { ShortcutsModal } from './ShortcutsModal';
 import { GlobalSearchModal } from '@/components/common/GlobalSearchModal';
 import { useFavorites } from '@/hooks/useFavorites';
+import { useGlobalPlayer } from '@/context/PlayerContext';
 
 export function Navigation() {
   const pathname = usePathname();
@@ -14,8 +25,12 @@ export function Navigation() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const profileButtonRef = useRef<HTMLButtonElement>(null);
+
   const { favorites } = useFavorites();
+  const { openChannel } = useGlobalPlayer();
 
   const isMovies = pathname.startsWith('/movies');
   const isSeries = pathname.startsWith('/series');
@@ -24,273 +39,269 @@ export function Navigation() {
   const isHome = pathname === '/' || pathname === '/browse';
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setIsScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Keyboard shortcut listener for Ctrl+K or /
+  // Global search shortcuts: Ctrl/Cmd + K or /
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setShowSearchModal((prev) => !prev);
-      } else if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+      } else if (e.key === '/' && !isEditable && !showSearchModal && !showShortcuts) {
         e.preventDefault();
         setShowSearchModal(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [showSearchModal, showShortcuts]);
 
+  // Close profile menu on outside click or Escape
   useEffect(() => {
+    if (!showProfileMenu) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setShowProfileMenu(false);
       }
     };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowProfileMenu(false);
+        profileButtonRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showProfileMenu]);
 
   return (
     <>
-      <nav
-        className={`global-nav ${isScrolled ? 'scrolled' : ''}`}
-        style={{
-          background: isScrolled
-            ? 'rgba(20, 20, 20, 0.96)'
-            : 'linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%)',
-          backdropFilter: isScrolled ? 'blur(16px)' : 'none',
-          transition: 'background 0.35s ease, backdrop-filter 0.35s ease',
-        }}
-      >
+      <header className={`global-nav ${isScrolled ? 'scrolled' : ''}`}>
         <div className="container global-nav-container">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '32px' }}>
-            {/* Netflix/MovieMate Style Logo */}
-            <Link
-              href="/"
-              style={{
-                textDecoration: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 'clamp(1.8rem, 3vw, 2.3rem)',
-                  fontFamily: "'Bebas Neue', Impact, sans-serif",
-                  fontWeight: 900,
-                  letterSpacing: '0.06em',
-                  color: '#E50914',
-                  textTransform: 'uppercase',
-                  display: 'flex',
-                  alignItems: 'center',
-                  textShadow: '0 2px 10px rgba(229, 9, 20, 0.4)',
-                }}
-              >
-                MOVIEMATE
-              </div>
+          <div className="global-nav-left">
+            <Link href="/" className="brand-logo-link" aria-label="MovieMania Home">
+              <span className="brand-mark" aria-hidden="true">
+                <Play size={16} fill="currentColor" style={{ marginLeft: '2px' }} />
+              </span>
+              <span className="brand-wordmark">
+                MOVIE<span className="brand-wordmark-accent">MANIA</span>
+              </span>
             </Link>
 
-            {/* Nav Tabs */}
-            <div className="global-nav-tabs">
-              <Link href="/" prefetch={true} className={`global-nav-tab ${isHome ? 'active' : ''}`}>
-                <span>Home</span>
+            <nav className="global-nav-tabs" aria-label="Primary navigation">
+              <Link
+                href="/"
+                prefetch
+                className={`global-nav-tab ${isHome ? 'active' : ''}`}
+                aria-current={isHome ? 'page' : undefined}
+              >
+                Home
               </Link>
-              <Link href="/movies" prefetch={true} className={`global-nav-tab ${isMovies ? 'active' : ''}`}>
-                <span>Movies</span>
+              <Link
+                href="/movies"
+                prefetch
+                className={`global-nav-tab ${isMovies ? 'active' : ''}`}
+                aria-current={isMovies ? 'page' : undefined}
+              >
+                Movies
               </Link>
-              <Link href="/series" prefetch={true} className={`global-nav-tab ${isSeries ? 'active' : ''}`}>
-                <span>TV Shows</span>
+              <Link
+                href="/series"
+                prefetch
+                className={`global-nav-tab ${isSeries ? 'active' : ''}`}
+                aria-current={isSeries ? 'page' : undefined}
+              >
+                TV Shows
               </Link>
-              <Link href="/anime" prefetch={true} className={`global-nav-tab ${isAnime ? 'active' : ''}`}>
-                <span>Anime</span>
+              <Link
+                href="/anime"
+                prefetch
+                className={`global-nav-tab ${isAnime ? 'active' : ''}`}
+                aria-current={isAnime ? 'page' : undefined}
+              >
+                Anime
               </Link>
               <Link href="/#live-directory" className="global-nav-tab">
-                <span>Live TV</span>
+                Live TV
               </Link>
-              <Link href="/favorites" prefetch={true} className={`global-nav-tab ${isFavorites ? 'active' : ''}`}>
+              <Link
+                href="/favorites"
+                prefetch
+                className={`global-nav-tab ${isFavorites ? 'active' : ''}`}
+                aria-current={isFavorites ? 'page' : undefined}
+              >
                 <span>My List</span>
                 {favorites.length > 0 && (
-                  <span
-                    style={{
-                      marginLeft: '6px',
-                      fontSize: '0.72rem',
-                      background: 'var(--accent)',
-                      color: '#fff',
-                      padding: '1px 6px',
-                      borderRadius: '10px',
-                      fontWeight: 800,
-                    }}
-                  >
+                  <span className="nav-count-badge" aria-label={`${favorites.length} saved items`}>
                     {favorites.length}
                   </span>
                 )}
               </Link>
-            </div>
+            </nav>
           </div>
 
-          {/* Right Actions */}
-          <div className="global-nav-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* Search Trigger Button */}
+          <div className="global-nav-right">
+            {/* Mobile quick jump to Live TV */}
+            <Link href="/#live-directory" className="nav-mobile-live-pill" aria-label="Jump to Live TV directory">
+              <span className="nav-mobile-live-dot" aria-hidden="true" />
+              <span>Live TV</span>
+            </Link>
+
             <button
+              type="button"
               onClick={() => setShowSearchModal(true)}
               className="nav-search-btn"
-              title="Search (Press Ctrl+K or /)"
+              aria-label="Search movies, TV shows, and live channels"
             >
-              <Search size={15} color="var(--text-secondary)" />
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                Search...
-              </span>
-              <kbd
-                style={{
-                  fontSize: '0.68rem',
-                  fontFamily: 'inherit',
-                  color: 'rgba(255, 255, 255, 0.6)',
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  padding: '1px 5px',
-                  borderRadius: '4px',
-                  lineHeight: '1.2',
-                }}
-              >
-                ⌘K
-              </kbd>
+              <Search size={16} aria-hidden="true" />
+              <span className="nav-search-label">Search...</span>
+              <kbd className="nav-search-kbd">⌘K</kbd>
             </button>
 
-            {/* Bookmarks */}
-            <Link href="/favorites" className="nav-icon-action" title="My Bookmarks">
+            <Link
+              href="/favorites"
+              className="nav-icon-action nav-bookmarks-desktop"
+              aria-label={`My List (${favorites.length} saved)`}
+            >
               <Star
                 size={18}
                 fill={favorites.length > 0 ? 'var(--accent)' : 'none'}
-                color={favorites.length > 0 ? 'var(--accent)' : 'currentColor'}
+                color={favorites.length > 0 ? 'var(--accent-text)' : 'currentColor'}
+                aria-hidden="true"
               />
             </Link>
 
-            {/* Shortcuts */}
             <button
+              type="button"
               onClick={() => setShowShortcuts(true)}
-              className="nav-icon-action"
-              title="Keyboard Shortcuts"
+              className="nav-icon-action nav-shortcuts-desktop"
+              aria-label="Keyboard shortcuts"
             >
-              <Keyboard size={18} />
+              <Keyboard size={18} aria-hidden="true" />
             </button>
 
-            {/* Netflix Profile Avatar Dropdown */}
-            <div ref={profileMenuRef} style={{ position: 'relative' }}>
+            <div className="profile-menu-wrap" ref={profileMenuRef}>
               <button
+                ref={profileButtonRef}
                 type="button"
+                className="profile-avatar-btn"
                 onClick={() => setShowProfileMenu((prev) => !prev)}
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '4px',
-                  background: '#E50914',
-                  border: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#fff',
-                  cursor: 'pointer',
-                  overflow: 'hidden',
-                  padding: 0,
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
-                }}
-                title="Account & Settings"
+                aria-expanded={showProfileMenu}
+                aria-haspopup="menu"
+                aria-label="Account and quick menu"
               >
-                <img
-                  src="https://wallpapers.com/images/high/netflix-profile-pictures-1000-x-1000-qo9h82134t9nv0j0.webp"
-                  alt="Avatar"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-                <User size={18} />
+                <span className="profile-monogram" aria-hidden="true">M</span>
+                <ChevronDown size={14} aria-hidden="true" />
               </button>
 
               {showProfileMenu && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 10px)',
-                    right: 0,
-                    width: '200px',
-                    background: 'rgba(20, 20, 20, 0.98)',
-                    backdropFilter: 'blur(20px)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    borderRadius: '8px',
-                    padding: '8px 0',
-                    zIndex: 250,
-                    boxShadow: '0 16px 40px rgba(0,0,0,0.8)',
-                  }}
-                >
+                <div className="profile-dropdown" role="menu">
                   <Link
                     href="/favorites"
+                    role="menuitem"
+                    className="profile-dropdown-item"
                     onClick={() => setShowProfileMenu(false)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      padding: '10px 16px',
-                      color: '#fff',
-                      textDecoration: 'none',
-                      fontSize: '0.88rem',
-                      fontWeight: 600,
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.06)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                   >
-                    <Star size={16} color="var(--accent)" />
-                    <span>My List ({favorites.length})</span>
+                    <span className="profile-dropdown-item-left">
+                      <Star size={16} color="var(--accent-text)" aria-hidden="true" />
+                      <span>My List</span>
+                    </span>
+                    <span className="nav-count-badge">{favorites.length}</span>
+                  </Link>
+
+                  <Link
+                    href="/movies"
+                    role="menuitem"
+                    className="profile-dropdown-item"
+                    onClick={() => setShowProfileMenu(false)}
+                  >
+                    <span className="profile-dropdown-item-left">
+                      <Film size={16} aria-hidden="true" />
+                      <span>Browse Movies</span>
+                    </span>
+                  </Link>
+
+                  <Link
+                    href="/series"
+                    role="menuitem"
+                    className="profile-dropdown-item"
+                    onClick={() => setShowProfileMenu(false)}
+                  >
+                    <span className="profile-dropdown-item-left">
+                      <Layers size={16} aria-hidden="true" />
+                      <span>TV Shows</span>
+                    </span>
+                  </Link>
+
+                  <Link
+                    href="/anime"
+                    role="menuitem"
+                    className="profile-dropdown-item"
+                    onClick={() => setShowProfileMenu(false)}
+                  >
+                    <span className="profile-dropdown-item-left">
+                      <Sparkles size={16} aria-hidden="true" />
+                      <span>Anime</span>
+                    </span>
+                  </Link>
+
+                  <Link
+                    href="/#live-directory"
+                    role="menuitem"
+                    className="profile-dropdown-item"
+                    onClick={() => setShowProfileMenu(false)}
+                  >
+                    <span className="profile-dropdown-item-left">
+                      <Tv size={16} aria-hidden="true" />
+                      <span>Live TV Directory</span>
+                    </span>
                   </Link>
 
                   <button
                     type="button"
+                    role="menuitem"
+                    className="profile-dropdown-item"
                     onClick={() => {
                       setShowProfileMenu(false);
                       setShowShortcuts(true);
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      padding: '10px 16px',
-                      color: '#fff',
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '0.88rem',
-                      fontWeight: 600,
-                      width: '100%',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.06)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                   >
-                    <Keyboard size={16} />
-                    <span>Shortcuts</span>
+                    <span className="profile-dropdown-item-left">
+                      <Keyboard size={16} aria-hidden="true" />
+                      <span>Keyboard Shortcuts</span>
+                    </span>
                   </button>
 
-                  <div style={{ height: '1px', background: 'rgba(255,255,255,0.1)', margin: '6px 0' }} />
-
-                  <div style={{ padding: '8px 16px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    MovieMate v2.0 • Ultra HD
-                  </div>
+                  <div className="profile-dropdown-divider" />
+                  <div className="profile-dropdown-meta">MovieMania v2.1 • HD Cinema &amp; Live TV</div>
                 </div>
               )}
             </div>
           </div>
         </div>
-      </nav>
+      </header>
 
       <ShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />
-      <GlobalSearchModal isOpen={showSearchModal} onClose={() => setShowSearchModal(false)} />
+      <GlobalSearchModal
+        isOpen={showSearchModal}
+        onClose={() => setShowSearchModal(false)}
+        onPlayChannel={(ch) => openChannel(ch)}
+      />
     </>
   );
 }

@@ -3,55 +3,68 @@
 import React from 'react';
 import Link from 'next/link';
 import { Play, Star, Calendar, Info } from 'lucide-react';
-import { ITMDBMovie } from '@/lib/types';
+import { ITMDBMovie, ISeries } from '@/lib/types';
 import { getImageUrl, formatRating, formatYear } from '@/lib/mediaUtils';
 
-export function MovieHero({ movie }: { movie: ITMDBMovie }) {
-  if (!movie) return null;
-  const backdropUrl = getImageUrl(movie.backdrop_path || movie.poster_path, 'original');
+interface MovieHeroProps {
+  movie?: ITMDBMovie;
+  series?: ISeries;
+  badgeText?: string;
+}
+
+export function MovieHero({ movie, series, badgeText }: MovieHeroProps) {
+  const item = movie || series;
+  if (!item) return null;
+
+  const isSeries = !movie && !!series;
+  const href = isSeries ? `/series/${item.id}` : `/movies/${item.id}`;
+  const backdropUrl = getImageUrl(
+    movie ? movie.backdrop_path || movie.poster_path : series?.backdrop || series?.poster || null,
+    'original'
+  );
+  const rawRating = movie ? movie.vote_average : series?.rating;
+  const rawDate = movie ? movie.release_date : series?.year;
 
   return (
-    <div
-      className="movie-hero-banner"
-      style={{
-        backgroundImage: `linear-gradient(to right, rgba(7,7,9,0.95) 20%, rgba(7,7,9,0.4) 60%, transparent 100%), url(${backdropUrl})`,
-      }}
+    <section
+      className="explorer-hero"
+      style={{ backgroundImage: `url(${backdropUrl})` }}
+      aria-label={`Featured: ${item.title}`}
     >
-      <div className="movie-hero-content">
-        <div className="movie-hero-badge">
-          FEATURED BLOCKBUSTER
+      <div className="explorer-hero-scrim" aria-hidden="true" />
+      <div className="explorer-hero-content">
+        <div className="explorer-hero-badge">
+          {badgeText || (isSeries ? 'FEATURED SERIES' : 'FEATURED BLOCKBUSTER')}
         </div>
 
-        <h1 className="movie-hero-title">
-          {movie.title}
-        </h1>
+        <h2 className="explorer-hero-title">{item.title}</h2>
 
-        <div className="movie-hero-meta">
-          <span className="movie-hero-rating">
-            <Star size={16} fill="var(--accent)" /> {formatRating(movie.vote_average)}
+        <div className="explorer-hero-meta">
+          <span className="explorer-hero-rating">
+            <Star size={15} fill="currentColor" aria-hidden="true" />
+            <span>{formatRating(rawRating)}</span>
           </span>
-          <span className="movie-hero-year">
-            <Calendar size={14} /> {formatYear(movie.release_date)}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Calendar size={14} aria-hidden="true" />
+            <span>{formatYear(rawDate)}</span>
           </span>
-          <span className="media-modal-badge" style={{ marginLeft: '4px' }}>
-            1080p FHD
-          </span>
+          <span className="spotlight-pill">1080p HD</span>
         </div>
 
-        <p className="movie-hero-overview">
-          {movie.overview}
-        </p>
+        {item.overview && <p className="explorer-hero-overview">{item.overview}</p>}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <Link href={`/movies/${movie.id}`} className="movie-hero-btn">
-            <Play size={18} fill="currentColor" /> Watch Movie Free
+        <div className="explorer-hero-actions">
+          <Link href={href} className="btn-spotlight-play">
+            <Play size={18} fill="currentColor" aria-hidden="true" />
+            <span>Watch Now</span>
           </Link>
-          <Link href={`/movies/${movie.id}`} className="movie-hero-btn-secondary">
-            <Info size={18} /> Details
+          <Link href={href} className="btn-spotlight-secondary">
+            <Info size={18} aria-hidden="true" />
+            <span>Details</span>
           </Link>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 

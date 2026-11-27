@@ -3,10 +3,10 @@
 import React, { useRef } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Play, Plus, Check, Star, X } from 'lucide-react';
-import { ITMDBMovie, ISeries, IChannel } from '@/lib/types';
-import { getImageUrl, formatRating, formatYear, FALLBACK_POSTER } from '@/lib/mediaUtils';
+import { IChannel } from '@/lib/types';
+import { getImageUrl, formatRating, FALLBACK_POSTER } from '@/lib/mediaUtils';
 import { useFavorites } from '@/hooks/useFavorites';
-import { IWatchHistoryItem } from '@/hooks/useWatchHistory';
+import { useGlobalPlayer } from '@/context/PlayerContext';
 
 export interface RowMediaItem {
   id: string;
@@ -30,9 +30,34 @@ interface Props {
   isTop10?: boolean;
   isContinueWatching?: boolean;
   viewAllHref?: string;
-  onSelectMedia?: (item: RowMediaItem) => void;
   onPlayChannel?: (channel: IChannel) => void;
   onRemoveHistory?: (id: string, e: React.MouseEvent) => void;
+}
+
+function Top10RankSvg({ rank }: { rank: number }) {
+  return (
+    <svg
+      className="netflix-top10-svg"
+      viewBox="0 0 92 120"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <text
+        x={rank === 10 ? '44' : '48'}
+        y="108"
+        textAnchor="middle"
+        fontFamily="var(--font-display), Impact, sans-serif"
+        fontSize={rank === 10 ? '96' : '116'}
+        fontWeight="900"
+        letterSpacing={rank === 10 ? '-6' : '0'}
+        fill="#0c0e14"
+        stroke="rgba(255,255,255,0.42)"
+        strokeWidth="3.5"
+      >
+        {rank}
+      </text>
+    </svg>
+  );
 }
 
 export function NetflixRow({
@@ -42,18 +67,18 @@ export function NetflixRow({
   isTop10 = false,
   isContinueWatching = false,
   viewAllHref,
-  onSelectMedia,
   onPlayChannel,
   onRemoveHistory,
 }: Props) {
   const sliderRef = useRef<HTMLDivElement>(null);
   const { isFavorite, toggleFavorite } = useFavorites();
+  const { openChannel } = useGlobalPlayer();
 
   if (!items || items.length === 0) return null;
 
   const scroll = (direction: 'left' | 'right') => {
     if (!sliderRef.current) return;
-    const offset = sliderRef.current.clientWidth * 0.75;
+    const offset = sliderRef.current.clientWidth * 0.78;
     sliderRef.current.scrollBy({
       left: direction === 'left' ? -offset : offset,
       behavior: 'smooth',
@@ -61,16 +86,16 @@ export function NetflixRow({
   };
 
   return (
-    <section className="netflix-shelf">
+    <section className="netflix-shelf" aria-label={title}>
       <div className="netflix-shelf-header">
         <h2 className="netflix-shelf-title">
-          {icon}
+          <span aria-hidden="true">{icon}</span>
           <span>{title}</span>
         </h2>
         {viewAllHref && (
           <Link href={viewAllHref} className="netflix-shelf-explore">
             <span>Explore All</span>
-            <ChevronRight size={16} />
+            <ChevronRight size={16} aria-hidden="true" />
           </Link>
         )}
       </div>
@@ -80,86 +105,47 @@ export function NetflixRow({
           type="button"
           onClick={() => scroll('left')}
           className="netflix-shelf-arrow left"
-          aria-label="Scroll row left"
+          aria-label={`Scroll ${title} left`}
         >
-          <ChevronLeft size={28} />
+          <ChevronLeft size={24} aria-hidden="true" />
         </button>
 
         <div className="netflix-slider-track" ref={sliderRef}>
           {items.map((item, index) => {
             const inList = isFavorite(item.id);
-            const posterSrc = getImageUrl(item.poster || item.backdrop || null);
+            const rawImg = isContinueWatching
+              ? item.backdrop || item.poster || null
+              : item.poster || item.backdrop || null;
+            const posterSrc = getImageUrl(rawImg);
             const rank = index + 1;
+            const isChannel = item.type === 'channel';
 
             const handleCardClick = (e: React.MouseEvent) => {
-              if (item.type === 'channel' && item.channelData && onPlayChannel) {
+              if (isChannel && item.channelData) {
                 e.preventDefault();
-                onPlayChannel(item.channelData);
-                return;
+                if (onPlayChannel) onPlayChannel(item.channelData);
+                else openChannel(item.channelData);
               }
-              // Direct navigation to single detail page without modal popup
             };
 
             const targetHref =
-              item.type === 'movie'
-                ? `/movies/${item.id}`
-                : item.type === 'series'
+              item.type === 'series'
                 ? `/series/${item.id}`
-                : item.type === 'channel'
-                ? `/#live-directory`
+                : isChannel
+                ? '/#live-directory'
                 : `/movies/${item.id}`;
 
-            if (isTop10) {
-              return (
-                <div key={item.id} className="netflix-top10-item">
-                  <span className="netflix-top10-rank">{rank}</span>
-                  <Link
-                    href={targetHref}
-                    prefetch={true}
-                    onClick={handleCardClick}
-                    className="netflix-top10-card netflix-card"
-                  >
-                    <div className="netflix-card-poster">
-                      <img
-                        src={posterSrc}
-                        alt={item.title}
-                        loading="lazy"
-                        onError={(e) => {
-                          if (e.currentTarget.src !== FALLBACK_POSTER) {
-                            e.currentTarget.src = FALLBACK_POSTER;
-                          }
-                        }}
-                      />
-                      <div className="netflix-card-badge">TOP 10</div>
-                      <div className="movie-card-overlay">
-                        <div className="movie-play-btn">
-                          <Play size={20} fill="#fff" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="netflix-card-info">
-                      <h4 className="netflix-card-title">{item.title}</h4>
-                      <div className="netflix-card-meta">
-                        <span>{item.year || '2024'}</span>
-                        {item.rating ? (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#46d369', fontWeight: 700 }}>
-                            <Star size={12} fill="#46d369" /> {formatRating(item.rating)}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-              );
-            }
-
-            return (
-              <div key={item.id} className="netflix-card" style={{ flexShrink: 0 }}>
+            const cardContent = (
+              <article
+                className={`netflix-card ${isContinueWatching ? 'is-landscape' : ''} ${
+                  isChannel ? 'is-channel' : ''
+                } ${isTop10 ? 'netflix-top10-card' : ''}`}
+              >
                 <Link
                   href={targetHref}
-                  prefetch={true}
+                  prefetch={!isChannel}
                   onClick={handleCardClick}
-                  style={{ textDecoration: 'none', color: 'inherit' }}
+                  className="netflix-card-link"
                 >
                   <div className="netflix-card-poster">
                     <img
@@ -173,7 +159,9 @@ export function NetflixRow({
                       }}
                     />
 
-                    {item.type === 'channel' ? (
+                    {isTop10 ? (
+                      <div className="netflix-card-badge">TOP {rank}</div>
+                    ) : isChannel ? (
                       <div className="netflix-card-badge live">LIVE</div>
                     ) : item.type === 'series' ? (
                       <div className="netflix-card-badge">SERIES</div>
@@ -182,7 +170,7 @@ export function NetflixRow({
                     )}
 
                     {isContinueWatching && item.progressPercent !== undefined && (
-                      <div className="netflix-progress-bar">
+                      <div className="netflix-progress-bar" aria-hidden="true">
                         <div
                           className="netflix-progress-fill"
                           style={{ width: `${item.progressPercent}%` }}
@@ -190,59 +178,84 @@ export function NetflixRow({
                       </div>
                     )}
 
-                    <div className="movie-card-overlay">
+                    <div className="movie-card-overlay" aria-hidden="true">
                       <div className="movie-play-btn">
-                        <Play size={20} fill="#fff" />
+                        <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
                       </div>
                     </div>
                   </div>
 
                   <div className="netflix-card-info">
-                    <h4 className="netflix-card-title">{item.title}</h4>
+                    <h3 className="netflix-card-title" title={item.title}>
+                      {item.title}
+                    </h3>
                     <div className="netflix-card-meta">
-                      <span>{item.year || (item.season ? `S${item.season} E${item.episode}` : '')}</span>
+                      <span>
+                        {item.season && item.episode
+                          ? `S${item.season} · E${item.episode}`
+                          : item.year || (isChannel ? 'Live TV' : '')}
+                      </span>
                       {item.rating ? (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#46d369', fontWeight: 700 }}>
-                          <Star size={11} fill="#46d369" /> {formatRating(item.rating)}
+                        <span className="netflix-card-rating">
+                          <Star size={11} fill="currentColor" aria-hidden="true" />
+                          <span>{formatRating(item.rating)}</span>
                         </span>
                       ) : null}
                     </div>
                   </div>
                 </Link>
 
-                {/* Quick Add To My List Button on Card */}
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    toggleFavorite({
-                      id: item.id,
-                      type: item.type === 'history' ? 'movie' : item.type,
-                      title: item.title,
-                      poster: item.poster,
-                      backdrop: item.backdrop,
-                      rating: item.rating,
-                      year: item.year,
-                    }, e)
-                  }
-                  className={`card-favorite-btn ${inList ? 'active' : ''}`}
-                  style={{ position: 'absolute', top: '8px', right: '8px', zIndex: 6, background: 'rgba(0,0,0,0.6)', borderRadius: '50%', padding: '6px' }}
-                  title={inList ? 'In My List' : 'Add to My List'}
-                >
-                  {inList ? <Check size={14} color="var(--accent)" /> : <Plus size={14} color="#fff" />}
-                </button>
+                {!isContinueWatching && (
+                  <button
+                    type="button"
+                    onClick={(e) =>
+                      toggleFavorite(
+                        {
+                          id: item.id,
+                          type: item.type === 'history' ? 'movie' : item.type,
+                          title: item.title,
+                          poster: item.poster,
+                          backdrop: item.backdrop,
+                          rating: item.rating,
+                          year: item.year,
+                          streams: item.channelData?.streams,
+                          country: item.channelData?.country,
+                          category: item.categories?.[0],
+                        },
+                        e
+                      )
+                    }
+                    className={`card-action-btn ${inList ? 'active' : ''}`}
+                    aria-pressed={inList}
+                    aria-label={inList ? `Remove ${item.title} from My List` : `Add ${item.title} to My List`}
+                  >
+                    {inList ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+                  </button>
+                )}
 
                 {isContinueWatching && onRemoveHistory && (
                   <button
                     type="button"
                     onClick={(e) => onRemoveHistory(item.id, e)}
-                    style={{ position: 'absolute', top: '8px', left: '8px', zIndex: 6, background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                    title="Remove from history"
+                    className="card-action-btn"
+                    aria-label={`Remove ${item.title} from Continue Watching`}
                   >
-                    <X size={13} />
+                    <X size={14} aria-hidden="true" />
                   </button>
                 )}
-              </div>
+              </article>
             );
+
+            if (isTop10) {
+              return (
+                <div key={item.id} className="netflix-top10-item">
+                  <Top10RankSvg rank={rank} />
+                  {cardContent}
+                </div>
+              );
+            }
+
+            return <React.Fragment key={item.id}>{cardContent}</React.Fragment>;
           })}
         </div>
 
@@ -250,9 +263,9 @@ export function NetflixRow({
           type="button"
           onClick={() => scroll('right')}
           className="netflix-shelf-arrow right"
-          aria-label="Scroll row right"
+          aria-label={`Scroll ${title} right`}
         >
-          <ChevronRight size={28} />
+          <ChevronRight size={24} aria-hidden="true" />
         </button>
       </div>
     </section>

@@ -1,23 +1,46 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Star, Play, Check, Trash2, Film, Tv, Layers, AlertCircle } from 'lucide-react';
+import { Star, Play, Trash2, Film, Tv, Layers } from 'lucide-react';
 import { useFavorites, IFavoriteItem } from '@/hooks/useFavorites';
-import { useOfflineChannels } from '@/hooks/useOfflineChannels';
-import { VideoPlayer } from '@/components/player/VideoPlayer';
+import { useGlobalPlayer } from '@/context/PlayerContext';
 import { IChannel } from '@/lib/types';
-import { getImageUrl, formatRating } from '@/lib/mediaUtils';
+import { getImageUrl, formatRating, FALLBACK_POSTER } from '@/lib/mediaUtils';
 
 export default function FavoritesPage() {
   const { favoriteItems, toggleFavorite, isLoaded } = useFavorites();
-  const { offlineChannels, markOffline, markOnline } = useOfflineChannels();
+  const { openChannel } = useGlobalPlayer();
   const [activeTab, setActiveTab] = useState<'all' | 'movie' | 'series' | 'channel'>('all');
-  const [selectedChannel, setSelectedChannel] = useState<IChannel | null>(null);
+  const [hydratedChannels, setHydratedChannels] = useState<Record<string, IChannel>>({});
+  const [channelError, setChannelError] = useState<string | null>(null);
 
   const movies = favoriteItems.filter((i) => i.type === 'movie');
   const series = favoriteItems.filter((i) => i.type === 'series');
   const channels = favoriteItems.filter((i) => i.type === 'channel');
+
+  // Hydrate saved channel stream data from backend API so playback never depends on stale URLs
+  useEffect(() => {
+    const channelIds = favoriteItems.filter((i) => i.type === 'channel').map((i) => i.id);
+    if (channelIds.length === 0) return;
+
+    const controller = new AbortController();
+    fetch(`/api/channels?favorites=${encodeURIComponent(channelIds.join(','))}&limit=100`, {
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.channels) return;
+        const map: Record<string, IChannel> = {};
+        for (const ch of d.channels as IChannel[]) {
+          map[ch.id] = ch;
+        }
+        setHydratedChannels(map);
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, [favoriteItems]);
 
   const displayedItems =
     activeTab === 'all'
@@ -29,114 +52,161 @@ export default function FavoritesPage() {
       : channels;
 
   const handlePlayChannel = (item: IFavoriteItem) => {
-    setSelectedChannel({
-      id: item.id,
-      name: item.title,
-      country: 'Global',
-      categories: [item.category || 'General'],
-      is_nsfw: false,
-      logo: item.poster || undefined,
-      streams: [{ channel: item.id, url: `https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8` }],
-    });
+    setChannelError(null);
+    const liveChannel = hydratedChannels[item.id];
+    const resolvedStreams = liveChannel?.streams?.length ? liveChannel.streams : item.streams || [];
+
+    if (resolvedStreams.length === 0) {
+      setChannelError(`No active broadcast stream found for "${item.title}".`);
+    }
+
+    const playlist: IChannel[] = channels
+      .map((c) => hydratedChannels[c.id] || {
+        id: c.id,
+        name: c.title,
+        country: c.country || 'Global',
+        categories: [c.category || 'General'],
+        is_nsfw: false,
+        logo: c.poster || undefined,
+        streams: c.streams || [],
+      });
+
+    openChannel(
+      liveChannel || {
+        id: item.id,
+        name: item.title,
+        country: item.country || 'Global',
+        categories: [item.category || 'General'],
+        is_nsfw: false,
+        logo: item.poster || undefined,
+        streams: resolvedStreams,
+      },
+      playlist
+    );
   };
 
   return (
-    <main style={{ minHeight: '100vh', paddingBottom: '100px', paddingTop: '32px' }}>
+    <main id="main-content" tabIndex={-1} style={{ minHeight: '100vh', paddingBottom: '100px', paddingTop: '28px' }}>
       <div className="container">
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '22px',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Star size={26} color="var(--accent)" fill="var(--accent)" />
-              <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', fontWeight: 900, color: '#fff', margin: 0 }}>
-                My List
-              </h1>
+              <Star size={24} color="var(--accent-text)" fill="var(--accent-text)" aria-hidden="true" />
+              <h1 className="explorer-title">My List</h1>
             </div>
-            <p style={{ color: 'var(--text-secondary)', marginTop: '4px', fontSize: '0.92rem' }}>
-              Your saved movies, binge-worthy series, and favorite live television broadcasts.
+            <p style={{ color: 'var(--text-muted)', marginTop: '4px', fontSize: '0.9rem' }}>
+              Your saved movies, TV series, and bookmarked live television channels.
             </p>
           </div>
 
-          <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-            <strong>{favoriteItems.length}</strong> title{favoriteItems.length !== 1 ? 's' : ''} saved
+          <div className="explorer-count">
+            <strong style={{ color: '#fff' }}>{favoriteItems.length}</strong> title
+            {favoriteItems.length !== 1 ? 's' : ''} saved
           </div>
         </div>
 
-        {/* Tab Filters */}
-        <div className="netflix-tabs-bar">
+        <div className="library-tabs-bar" role="tablist" aria-label="Filter saved titles">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'all'}
             onClick={() => setActiveTab('all')}
-            className={`netflix-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+            className={`library-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
           >
-            All Titles ({favoriteItems.length})
+            All ({favoriteItems.length})
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'movie'}
             onClick={() => setActiveTab('movie')}
-            className={`netflix-tab-btn ${activeTab === 'movie' ? 'active' : ''}`}
+            className={`library-tab-btn ${activeTab === 'movie' ? 'active' : ''}`}
           >
-            <Film size={16} /> Movies ({movies.length})
+            <Film size={15} aria-hidden="true" /> Movies ({movies.length})
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'series'}
             onClick={() => setActiveTab('series')}
-            className={`netflix-tab-btn ${activeTab === 'series' ? 'active' : ''}`}
+            className={`library-tab-btn ${activeTab === 'series' ? 'active' : ''}`}
           >
-            <Layers size={16} /> TV Shows ({series.length})
+            <Layers size={15} aria-hidden="true" /> TV Shows ({series.length})
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'channel'}
             onClick={() => setActiveTab('channel')}
-            className={`netflix-tab-btn ${activeTab === 'channel' ? 'active' : ''}`}
+            className={`library-tab-btn ${activeTab === 'channel' ? 'active' : ''}`}
           >
-            <Tv size={16} /> Live TV ({channels.length})
+            <Tv size={15} aria-hidden="true" /> Live TV ({channels.length})
           </button>
         </div>
 
-        {/* Empty State */}
-        {isLoaded && displayedItems.length === 0 ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: '80px 20px',
-              background: 'rgba(255, 255, 255, 0.02)',
-              borderRadius: '16px',
-              border: '1px dashed rgba(255, 255, 255, 0.1)',
-            }}
-          >
-            <Star size={44} color="var(--accent)" style={{ margin: '0 auto 16px', opacity: 0.5 }} />
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', marginBottom: '8px' }}>
-              Your list is empty
+        {channelError && (
+          <div className="server-toast-banner" role="alert" style={{ marginBottom: '18px' }}>
+            {channelError}
+          </div>
+        )}
+
+        {!isLoaded ? (
+          <div className="media-poster-grid" aria-busy="true" aria-label="Loading My List">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="skeleton-poster-card skeleton" style={{ flex: 'none' }} />
+            ))}
+          </div>
+        ) : displayedItems.length === 0 ? (
+          <div className="empty-state-card">
+            <div className="empty-state-icon" aria-hidden="true">
+              <Star size={32} />
+            </div>
+            <h2 className="empty-state-title">
+              {activeTab === 'all' ? 'Your list is empty' : `No saved ${activeTab} items`}
             </h2>
-            <p style={{ color: 'var(--text-secondary)', maxWidth: '440px', margin: '0 auto 24px', fontSize: '0.92rem' }}>
-              Explore our trending movies, popular series, or global live broadcasts and click the &quot;+ My List&quot; button to keep track of what you want to watch.
+            <p className="empty-state-desc">
+              Explore trending movies, TV shows, or live channels and tap the + button to save what you want to watch.
             </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <Link href="/movies" className="btn-netflix-play">
+            <div className="error-actions">
+              <Link href="/movies" className="error-btn-primary">
                 Browse Movies
               </Link>
-              <Link href="/series" className="btn-netflix-info">
+              <Link href="/series" className="error-btn-secondary">
                 Browse TV Shows
+              </Link>
+              <Link href="/#live-directory" className="error-btn-secondary">
+                Live TV Directory
               </Link>
             </div>
           </div>
         ) : (
-          /* Cards Grid */
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
-              gap: '20px',
-            }}
-          >
+          <div className="media-poster-grid">
             {displayedItems.map((item) => {
-              const poster = getImageUrl(item.poster || item.backdrop || null);
+              const liveChannel = hydratedChannels[item.id];
+              const poster = getImageUrl(
+                liveChannel?.logo || item.poster || item.backdrop || null
+              );
               const isChannel = item.type === 'channel';
               const targetHref = isChannel
-                ? '#'
+                ? '/#live-directory'
                 : item.type === 'movie'
                 ? `/movies/${item.id}`
                 : `/series/${item.id}`;
 
               return (
-                <div key={item.id} className="netflix-card" style={{ width: '100%', flex: 'none' }}>
+                <article
+                  key={item.id}
+                  className={`netflix-card is-grid ${isChannel ? 'is-channel' : ''}`}
+                >
                   <Link
                     href={targetHref}
                     onClick={(e) => {
@@ -145,76 +215,61 @@ export default function FavoritesPage() {
                         handlePlayChannel(item);
                       }
                     }}
-                    style={{ textDecoration: 'none', color: 'inherit' }}
+                    className="netflix-card-link"
                   >
                     <div className="netflix-card-poster">
-                      <img src={poster} alt={item.title} loading="lazy" />
+                      <img
+                        src={poster}
+                        alt={item.title}
+                        loading="lazy"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== FALLBACK_POSTER) {
+                            e.currentTarget.src = FALLBACK_POSTER;
+                          }
+                        }}
+                      />
 
                       <div className={`netflix-card-badge ${isChannel ? 'live' : ''}`}>
                         {isChannel ? 'LIVE' : item.type === 'series' ? 'SERIES' : 'MOVIE'}
                       </div>
 
-                      <div className="movie-card-overlay">
+                      <div className="movie-card-overlay" aria-hidden="true">
                         <div className="movie-play-btn">
-                          <Play size={20} fill="#fff" />
+                          <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
                         </div>
                       </div>
                     </div>
 
                     <div className="netflix-card-info">
-                      <h4 className="netflix-card-title">{item.title}</h4>
+                      <h3 className="netflix-card-title" title={item.title}>
+                        {item.title}
+                      </h3>
                       <div className="netflix-card-meta">
-                        <span>{item.year || (isChannel ? 'Broadcast' : '')}</span>
+                        <span>{item.year || (isChannel ? item.category || 'Live TV' : '')}</span>
                         {item.rating ? (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#46d369', fontWeight: 700 }}>
-                            <Star size={11} fill="#46d369" /> {formatRating(item.rating)}
+                          <span className="netflix-card-rating">
+                            <Star size={11} fill="currentColor" aria-hidden="true" />
+                            <span>{formatRating(item.rating)}</span>
                           </span>
                         ) : null}
                       </div>
                     </div>
                   </Link>
 
-                  {/* Remove Button */}
                   <button
                     type="button"
                     onClick={(e) => toggleFavorite(item, e)}
-                    style={{
-                      position: 'absolute',
-                      top: '8px',
-                      right: '8px',
-                      background: 'rgba(0,0,0,0.7)',
-                      border: 'none',
-                      borderRadius: '50%',
-                      width: '28px',
-                      height: '28px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: 'var(--accent)',
-                      cursor: 'pointer',
-                      zIndex: 6,
-                    }}
-                    title="Remove from My List"
+                    className="card-action-btn"
+                    aria-label={`Remove ${item.title} from My List`}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={14} color="var(--accent-text)" aria-hidden="true" />
                   </button>
-                </div>
+                </article>
               );
             })}
           </div>
         )}
       </div>
-
-      <VideoPlayer
-        channel={selectedChannel}
-        onClose={() => setSelectedChannel(null)}
-        isFavorite={selectedChannel ? true : false}
-        onToggleFavorite={toggleFavorite}
-        playlistChannels={[]}
-        onSelectChannel={setSelectedChannel}
-        onChannelOffline={markOffline}
-        onChannelOnline={markOnline}
-      />
     </main>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { Play } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Play, Search, LayoutGrid, List } from 'lucide-react';
 import { IEpisode } from '@/lib/types';
 import { getImageUrl, FALLBACK_POSTER } from '@/lib/mediaUtils';
 
@@ -20,108 +20,162 @@ export function EpisodeSelector({
   onSelectEpisode,
   onSelectSeason,
 }: Props) {
-  const seasons = Array.from(new Set(episodes.map((e) => e.season))).sort((a, b) => a - b);
-  const activeEpisodes = episodes.filter((e) => e.season === currentSeason).sort((a, b) => a.episode - b.episode);
+  const [epSearch, setEpSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  const seasons = useMemo(
+    () => Array.from(new Set(episodes.map((e) => e.season))).sort((a, b) => a - b),
+    [episodes]
+  );
+
+  const activeEpisodes = useMemo(() => {
+    const q = epSearch.trim().toLowerCase();
+    return episodes
+      .filter((e) => e.season === currentSeason)
+      .filter(
+        (e) =>
+          !q ||
+          (e.title || '').toLowerCase().includes(q) ||
+          String(e.episode).includes(q) ||
+          (e.overview || '').toLowerCase().includes(q)
+      )
+      .sort((a, b) => a.episode - b.episode);
+  }, [episodes, currentSeason, epSearch]);
 
   return (
-    <div className="cinejoy-episodes-section" id="episodes">
-      {/* ─── Header: Title & Season Select Dropdown + Options (MultiMovies Style) ─── */}
-      <div className="cinejoy-episodes-header">
-        <h2 className="cinejoy-episodes-title">Episodes</h2>
+    <section className="episodes-panel" id="episodes" aria-label="Episodes">
+      <div className="episodes-header">
+        <h2 className="episodes-title">Episodes</h2>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {seasons.length > 0 && (
-            <div className="cinejoy-season-pill-dropdown">
-              <select
-                className="cinejoy-season-select"
-                aria-label="Select Season"
-                value={currentSeason}
-                onChange={(e) => onSelectSeason(parseInt(e.target.value, 10))}
-              >
-                {seasons.map((s) => {
-                  const count = episodes.filter((e) => e.season === s).length;
-                  return (
-                    <option key={s} value={s}>
-                      Season {s} • {count} episodes ▾
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+        <div className="episodes-controls">
+          <div className="episodes-search-wrap">
+            <Search size={14} className="episodes-search-icon" aria-hidden="true" />
+            <input
+              type="text"
+              value={epSearch}
+              onChange={(e) => setEpSearch(e.target.value)}
+              placeholder="Find episode..."
+              aria-label="Filter episodes in current season"
+              className="episodes-search-input"
+            />
+          </div>
+
+          {seasons.length > 6 && (
+            <select
+              className="episodes-select"
+              aria-label="Select season"
+              value={currentSeason}
+              onChange={(e) => onSelectSeason(parseInt(e.target.value, 10))}
+            >
+              {seasons.map((s) => {
+                const count = episodes.filter((e) => e.season === s).length;
+                return (
+                  <option key={s} value={s}>
+                    Season {s} ({count} eps)
+                  </option>
+                );
+              })}
+            </select>
           )}
 
-          <button
-            type="button"
-            className="cinejoy-options-btn"
-            title="Episode Options"
-          >
-            Options
-          </button>
+          <div className="explorer-view-switch" role="group" aria-label="Episode layout">
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`explorer-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
+              aria-pressed={viewMode === 'grid'}
+              aria-label="Grid view"
+            >
+              <LayoutGrid size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`explorer-view-btn ${viewMode === 'list' ? 'active' : ''}`}
+              aria-pressed={viewMode === 'list'}
+              aria-label="List view"
+            >
+              <List size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* ─── Responsive Episode Grid ─── */}
-      <div className="cinejoy-season-grid">
-        {activeEpisodes.map((ep) => {
-          const isCurrent = ep.season === currentSeason && ep.episode === currentEpisode;
-          const thumbnail = getImageUrl(ep.thumbnail || null);
+      {seasons.length > 0 && seasons.length <= 6 && (
+        <div className="season-pills-scroll" role="tablist" aria-label="Seasons">
+          {seasons.map((s) => {
+            const count = episodes.filter((e) => e.season === s).length;
+            const isSelected = s === currentSeason;
+            return (
+              <button
+                key={s}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => onSelectSeason(s)}
+                className={`season-pill-btn ${isSelected ? 'active' : ''}`}
+              >
+                Season {s} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-          return (
-            <div
-              key={ep.id || `${ep.season}:${ep.episode}`}
-              onClick={() => onSelectEpisode(ep.season, ep.episode)}
-              className={`cinejoy-ep-card ${isCurrent ? 'is-playing' : ''}`}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  onSelectEpisode(ep.season, ep.episode);
-                }
-              }}
-            >
-              {/* 16:9 Thumbnail Box */}
-              <div className="cinejoy-ep-thumb-box">
-                <img
-                  src={thumbnail}
-                  alt={ep.title || `Episode ${ep.episode}`}
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = FALLBACK_POSTER;
-                  }}
-                />
+      {activeEpisodes.length === 0 ? (
+        <p style={{ color: 'var(--text-muted)', padding: '24px 0', textAlign: 'center' }}>
+          No episodes matched &ldquo;{epSearch}&rdquo; in Season {currentSeason}.
+        </p>
+      ) : (
+        <div className={`episodes-grid ${viewMode === 'list' ? 'list-layout' : ''}`}>
+          {activeEpisodes.map((ep) => {
+            const isCurrent = ep.season === currentSeason && ep.episode === currentEpisode;
+            const thumbnail = getImageUrl(ep.thumbnail || null);
 
-                {/* Top-Left Episode Pill (PLAYING or E1, E2, E3...) */}
-                <span className={`cinejoy-ep-badge-num ${isCurrent ? 'is-playing-badge' : ''}`}>
-                  {isCurrent ? 'PLAYING' : `E${ep.episode}`}
-                </span>
+            return (
+              <button
+                key={ep.id || `${ep.season}:${ep.episode}`}
+                type="button"
+                onClick={() => onSelectEpisode(ep.season, ep.episode)}
+                className={`ep-card ${isCurrent ? 'is-playing' : ''}`}
+                aria-current={isCurrent ? 'true' : undefined}
+              >
+                <div className="ep-thumb-box">
+                  <img
+                    src={thumbnail}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = FALLBACK_POSTER;
+                    }}
+                  />
 
-                {/* Hover Play Overlay */}
-                <div className="cinejoy-ep-play-overlay">
-                  <div className="cinejoy-ep-play-circle">
-                    <Play size={20} fill="#ffffff" color="#ffffff" style={{ marginLeft: '2px' }} />
+                  <span className="ep-badge-num">
+                    {isCurrent ? 'PLAYING' : `E${ep.episode}`}
+                  </span>
+
+                  <div className="ep-play-overlay" aria-hidden="true">
+                    <div className="ep-play-circle">
+                      <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Episode Info Body */}
-              <div className="cinejoy-ep-body">
-                <div className="cinejoy-ep-name" title={ep.title || `Episode ${ep.episode}`}>
-                  {ep.episode}. {ep.title || `Episode ${ep.episode}`}
-                </div>
-                {ep.overview ? (
-                  <p className="cinejoy-ep-desc">{ep.overview}</p>
-                ) : (
-                  <p className="cinejoy-ep-desc" style={{ fontStyle: 'italic', opacity: 0.6 }}>
-                    No episode synopsis available.
+                <div className="ep-body">
+                  <div className="ep-name" title={ep.title || `Episode ${ep.episode}`}>
+                    {ep.episode}. {ep.title || `Episode ${ep.episode}`}
+                  </div>
+                  <p className="ep-desc">
+                    {ep.overview || 'Stream episode in HD.'}
                   </p>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 

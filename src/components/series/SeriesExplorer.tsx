@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Flame, Trophy, Tv, Clapperboard, Compass, Film } from 'lucide-react';
 import { ISeries } from '@/lib/types';
 import { NetflixSubNav } from '@/components/common/NetflixSubNav';
 import { NetflixRow, RowMediaItem } from '@/components/home/NetflixRow';
 import { SeriesCard } from './SeriesCard';
+import { MovieHero } from '@/components/movies/MovieHero';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
@@ -35,8 +36,8 @@ export function SeriesExplorer({ initialTrending, initialPopular }: Props) {
   const [viewMode, setViewMode] = useState<'rows' | 'grid'>('rows');
   const [results, setResults] = useState<ISeries[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
 
-  // Curated genre rows for Netflix TV Series browsing
   const [dramaSeries, setDramaSeries] = useState<ISeries[]>([]);
   const [actionSeries, setActionSeries] = useState<ISeries[]>([]);
   const [comedySeries, setComedySeries] = useState<ISeries[]>([]);
@@ -44,31 +45,61 @@ export function SeriesExplorer({ initialTrending, initialPopular }: Props) {
   const [animationSeries, setAnimationSeries] = useState<ISeries[]>([]);
 
   useEffect(() => {
-    fetch('/api/series/search?genre=Drama&limit=15').then((r) => r.json()).then((d) => setDramaSeries(d.results || [])).catch(() => {});
-    fetch('/api/series/search?genre=Action&limit=15').then((r) => r.json()).then((d) => setActionSeries(d.results || [])).catch(() => {});
-    fetch('/api/series/search?genre=Comedy&limit=15').then((r) => r.json()).then((d) => setComedySeries(d.results || [])).catch(() => {});
-    fetch('/api/series/search?genre=Crime&limit=15').then((r) => r.json()).then((d) => setCrimeSeries(d.results || [])).catch(() => {});
-    fetch('/api/series/search?genre=Animation&limit=15').then((r) => r.json()).then((d) => setAnimationSeries(d.results || [])).catch(() => {});
+    const controller = new AbortController();
+    const loadShelf = (genre: string, setter: (v: ISeries[]) => void) => {
+      fetch(`/api/series/search?genre=${encodeURIComponent(genre)}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : { results: [] }))
+        .then((d) => setter(d.results || []))
+        .catch(() => {});
+    };
+
+    loadShelf('Drama', setDramaSeries);
+    loadShelf('Action', setActionSeries);
+    loadShelf('Comedy', setComedySeries);
+    loadShelf('Crime', setCrimeSeries);
+    loadShelf('Animation', setAnimationSeries);
+
+    return () => controller.abort();
   }, []);
 
+  const loadFiltered = useCallback(
+    (signal?: AbortSignal) => {
+      if (selectedGenre === 'All' && viewMode === 'rows') {
+        setResults([]);
+        setIsLoading(false);
+        setFetchError(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setFetchError(false);
+      const params = new URLSearchParams();
+      if (selectedGenre !== 'All') params.set('genre', selectedGenre);
+      if (sortBy) params.set('sortBy', sortBy);
+
+      fetch(`/api/series/search?${params.toString()}`, { signal })
+        .then((r) => {
+          if (!r.ok) throw new Error('Failed to load series');
+          return r.json();
+        })
+        .then((d) => setResults(d.results || []))
+        .catch((err) => {
+          if (err?.name === 'AbortError') return;
+          setFetchError(true);
+          setResults([]);
+        })
+        .finally(() => {
+          if (!signal?.aborted) setIsLoading(false);
+        });
+    },
+    [selectedGenre, sortBy, viewMode]
+  );
+
   useEffect(() => {
-    if (selectedGenre === 'All' && viewMode === 'rows') {
-      setResults([]);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    const params = new URLSearchParams();
-    if (selectedGenre !== 'All') params.set('genre', selectedGenre);
-    if (sortBy) params.set('sortBy', sortBy);
-
-    fetch(`/api/series/search?${params.toString()}`)
-      .then((r) => r.json())
-      .then((d) => setResults(d.results || []))
-      .catch(() => setResults([]))
-      .finally(() => setIsLoading(false));
-  }, [selectedGenre, sortBy, viewMode]);
+    const controller = new AbortController();
+    loadFiltered(controller.signal);
+    return () => controller.abort();
+  }, [loadFiltered]);
 
   const toRowItems = (seriesList: ISeries[]): RowMediaItem[] =>
     seriesList.map((s) => ({
@@ -81,13 +112,13 @@ export function SeriesExplorer({ initialTrending, initialPopular }: Props) {
       year: String(s.year || '').substring(0, 4),
     }));
 
+  const heroSeries = initialTrending[0] || initialPopular[0];
   const top10 = initialPopular.slice(0, 10);
   const isFiltered = selectedGenre !== 'All' || viewMode === 'grid';
   const displayedCount = isFiltered ? results.length : initialTrending.length + initialPopular.length;
 
   return (
     <div>
-      {/* ─── Netflix Sub-Navigation (Title + Genre Dropdown + View Mode) ─── */}
       <NetflixSubNav
         title="TV Shows"
         genres={SERIES_GENRES}
@@ -100,11 +131,10 @@ export function SeriesExplorer({ initialTrending, initialPopular }: Props) {
         totalCount={displayedCount}
       />
 
-      {/* ─── Filtered Grid View ─── */}
       {isFiltered ? (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff' }}>
               {selectedGenre === 'All' ? 'All TV Shows' : `${selectedGenre} Series`}
             </h2>
             <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
@@ -113,23 +143,24 @@ export function SeriesExplorer({ initialTrending, initialPopular }: Props) {
           </div>
 
           {isLoading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '80px 0' }}>
-              <LoadingSpinner />
-            </div>
+            <LoadingSpinner label="Loading TV shows..." />
+          ) : fetchError ? (
+            <EmptyState
+              title="Unable to load TV shows"
+              message="There was a problem loading this selection. Try again or clear filters."
+              onReset={() => loadFiltered()}
+            />
           ) : results.length === 0 ? (
             <EmptyState
               title="No TV series found"
               message={`No TV shows found for ${selectedGenre}. Try selecting another genre.`}
-              onReset={() => setSelectedGenre('All')}
+              onReset={() => {
+                setSelectedGenre('All');
+                setViewMode('rows');
+              }}
             />
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
-                gap: '20px',
-              }}
-            >
+            <div className="media-poster-grid">
               {results.map((s) => (
                 <SeriesCard key={s.id} series={s} />
               ))}
@@ -137,68 +168,62 @@ export function SeriesExplorer({ initialTrending, initialPopular }: Props) {
           )}
         </div>
       ) : (
-        /* ─── Netflix Curated Rows View (Default) ─── */
         <>
-          {/* Trending Series */}
+          {heroSeries && <MovieHero series={heroSeries} badgeText="FEATURED SERIES" />}
+
           {initialTrending.length > 0 && (
             <NetflixRow
               title="Trending TV Shows"
-              icon={<Flame size={22} color="var(--accent)" />}
+              icon={<Flame size={20} color="var(--accent-text)" />}
               items={toRowItems(initialTrending)}
             />
           )}
 
-          {/* Top 10 TV Shows Today */}
           {top10.length > 0 && (
             <NetflixRow
               title="Top 10 TV Shows Today"
-              icon={<Trophy size={22} color="#f59e0b" />}
+              icon={<Trophy size={20} color="var(--status-rating)" />}
               items={toRowItems(top10)}
-              isTop10={true}
+              isTop10
             />
           )}
 
-          {/* Binge-Worthy Dramas */}
           {dramaSeries.length > 0 && (
             <NetflixRow
               title="Binge-Worthy TV Dramas"
-              icon={<Film size={22} color="var(--accent)" />}
+              icon={<Film size={20} color="var(--accent-text)" />}
               items={toRowItems(dramaSeries)}
             />
           )}
 
-          {/* Action & Sci-Fi */}
           {actionSeries.length > 0 && (
             <NetflixRow
               title="Action & Sci-Fi Television"
-              icon={<Compass size={22} color="var(--accent)" />}
+              icon={<Compass size={20} color="var(--accent-text)" />}
               items={toRowItems(actionSeries)}
             />
           )}
 
-          {/* Crime & Mystery */}
           {crimeSeries.length > 0 && (
             <NetflixRow
               title="Crime, Heists & Mystery Shows"
-              icon={<Clapperboard size={22} color="var(--accent)" />}
+              icon={<Clapperboard size={20} color="var(--accent-text)" />}
               items={toRowItems(crimeSeries)}
             />
           )}
 
-          {/* Comedy Series */}
           {comedySeries.length > 0 && (
             <NetflixRow
               title="Comedy Series & Sitcoms"
-              icon={<Tv size={22} color="var(--accent)" />}
+              icon={<Tv size={20} color="var(--accent-text)" />}
               items={toRowItems(comedySeries)}
             />
           )}
 
-          {/* Anime & Animation */}
           {animationSeries.length > 0 && (
             <NetflixRow
               title="Anime & Animated Series"
-              icon={<Film size={22} color="var(--accent)" />}
+              icon={<Film size={20} color="var(--accent-text)" />}
               items={toRowItems(animationSeries)}
             />
           )}

@@ -3,17 +3,20 @@ import { searchMovies } from '@/lib/tmdb';
 import { searchSeries } from '@/lib/seriesService';
 import { AnimeExplorer } from '@/components/anime/AnimeExplorer';
 
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 export default async function AnimePage() {
-  const [animeMovies, animeSeries] = await Promise.all([
+  const [moviesRes, seriesRes] = await Promise.allSettled([
     searchMovies('', 'Animation', 'rating', 0, 1),
     searchSeries('', 'Animation', 'rating', 0, 1),
   ]);
 
+  const animeMovies = moviesRes.status === 'fulfilled' ? moviesRes.value : [];
+  const animeSeries = seriesRes.status === 'fulfilled' ? seriesRes.value : [];
+
   return (
-    <main style={{ minHeight: '100vh', paddingBottom: '100px' }}>
-      <div className="container" style={{ paddingTop: '20px' }}>
+    <main id="main-content" tabIndex={-1} style={{ minHeight: '100vh', paddingBottom: '100px' }}>
+      <div className="container" style={{ paddingTop: '16px' }}>
         <AnimeExplorer initialMovies={animeMovies} initialSeries={animeSeries} />
       </div>
     </main>

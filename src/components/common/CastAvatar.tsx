@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 
-// In-memory cache for the session so repeated renders or navigation don't re-query
 const actorPhotoCache = new Map<string, string | null>();
+const MAX_CACHE_ENTRIES = 200;
 
 interface CastAvatarProps {
   name: string;
@@ -11,7 +11,6 @@ interface CastAvatarProps {
   size?: number;
 }
 
-// Generate deterministic initials and pleasing gradient based on name
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -32,19 +31,24 @@ function getAvatarColor(name: string): { bg: string; text: string } {
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-  const index = Math.abs(hash) % gradients.length;
-  return gradients[index];
+  return gradients[Math.abs(hash) % gradients.length];
 }
 
-export function CastAvatar({ name, role = 'Starring', size = 80 }: CastAvatarProps) {
+function setBoundedCache(key: string, val: string | null) {
+  if (actorPhotoCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = actorPhotoCache.keys().next().value;
+    if (oldest) actorPhotoCache.delete(oldest);
+  }
+  actorPhotoCache.set(key, val);
+}
+
+export function CastAvatar({ name, role = 'Starring', size = 78 }: CastAvatarProps) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(actorPhotoCache.get(name) ?? null);
   const [hasError, setHasError] = useState(false);
-  const [isLoading, setIsLoading] = useState(!actorPhotoCache.has(name));
 
   useEffect(() => {
     if (actorPhotoCache.has(name)) {
       setPhotoUrl(actorPhotoCache.get(name) ?? null);
-      setIsLoading(false);
       return;
     }
 
@@ -58,14 +62,12 @@ export function CastAvatar({ name, role = 'Starring', size = 80 }: CastAvatarPro
       .then((data) => {
         if (!isMounted) return;
         const url = data?.url || null;
-        actorPhotoCache.set(name, url);
+        setBoundedCache(name, url);
         setPhotoUrl(url);
-        setIsLoading(false);
       })
       .catch(() => {
         if (!isMounted) return;
-        actorPhotoCache.set(name, null);
-        setIsLoading(false);
+        setBoundedCache(name, null);
       });
 
     return () => {
@@ -78,42 +80,24 @@ export function CastAvatar({ name, role = 'Starring', size = 80 }: CastAvatarPro
   const { bg, text } = getAvatarColor(name);
 
   return (
-    <div className="cinejoy-cast-card">
+    <div className="cast-card">
       <div
-        className="cinejoy-cast-avatar-box"
+        className="cast-avatar-box"
         style={{
           width: `${size}px`,
           height: `${size}px`,
-          position: 'relative',
-          borderRadius: '50%',
-          overflow: 'hidden',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6)',
-          border: '2px solid rgba(255, 255, 255, 0.14)',
           background: bg,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s',
-          cursor: 'pointer',
         }}
       >
         {photoUrl && !hasError ? (
           <img
             src={photoUrl}
-            alt=""
+            alt={name}
             loading="lazy"
-            className="cinejoy-cast-img"
+            className="cast-img"
             onError={() => {
               setHasError(true);
-              actorPhotoCache.set(name, null);
-            }}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              objectPosition: 'center 20%',
-              display: 'block',
-              transition: 'transform 0.3s ease',
+              setBoundedCache(name, null);
             }}
           />
         ) : (
@@ -125,16 +109,17 @@ export function CastAvatar({ name, role = 'Starring', size = 80 }: CastAvatarPro
               letterSpacing: '0.04em',
               userSelect: 'none',
             }}
+            aria-hidden="true"
           >
             {initials}
           </span>
         )}
       </div>
 
-      <div className="cinejoy-cast-name" title={name}>
+      <div className="cast-name" title={name}>
         {name}
       </div>
-      <div className="cinejoy-cast-role">{role}</div>
+      <div className="cast-role">{role}</div>
     </div>
   );
 }

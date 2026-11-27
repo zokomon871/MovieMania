@@ -10,7 +10,8 @@ import { getCachedJson, setCachedJson } from './redis';
 
 const CINEMETA_URL = 'https://v3-cinemeta.strem.io';
 
-// ── In-Memory Ultra-Fast Zero-Latency Cache (0ms) ──
+// ── Bounded In-Memory Zero-Latency Cache ──
+const MAX_MEM_ENTRIES = 250;
 const memoryCache = new Map<string, { data: any; exp: number }>();
 
 function getMem<T>(key: string): T | null {
@@ -24,6 +25,10 @@ function getMem<T>(key: string): T | null {
 }
 
 function setMem<T>(key: string, data: T, ttlSec = 300): void {
+  if (memoryCache.size >= MAX_MEM_ENTRIES) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest) memoryCache.delete(oldest);
+  }
   memoryCache.set(key, { data, exp: Date.now() + ttlSec * 1000 });
 }
 
@@ -36,6 +41,7 @@ function normalizeMeta(m: any): ITMDBMovie {
     overview: m.description || '',
     release_date: m.releaseInfo || m.year || '',
     vote_average: m.imdbRating ? parseFloat(m.imdbRating) : 0,
+    genres: Array.isArray(m.genres) ? m.genres : [],
     tmdbId: m.moviedb_id || m.tmdb_id || undefined,
     cast: Array.isArray(m.cast) ? m.cast : [],
     director: Array.isArray(m.director) ? m.director : [],

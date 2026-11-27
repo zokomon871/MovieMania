@@ -116,9 +116,11 @@ export function PlayerControls(props: PlayerControlsProps) {
 
         {hasGuide && (
           <button
+            type="button"
             onClick={props.onToggleGuide}
-            className={`lp-btn lp-hide-mobile ${guideOpen ? 'on' : ''}`}
+            className={`lp-btn ${guideOpen ? 'on' : ''}`}
             aria-label={guideOpen ? 'Hide channel list' : 'Show channel list'}
+            aria-pressed={guideOpen}
             data-tip={guideOpen ? 'Hide channels (G)' : 'Channels (G)'}
           >
             {guideOpen ? <PanelRightClose size={19} /> : <PanelRightOpen size={19} />}

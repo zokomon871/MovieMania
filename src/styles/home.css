@@ -1,0 +1,720 @@
+/* ============================================================
+   HOME SPOTLIGHT BILLBOARD, SHELVES & MEDIA CARDS
+   ============================================================ */
+
+.spotlight-billboard {
+  position: relative;
+  width: 100%;
+  min-height: clamp(500px, 74vh, 760px);
+  margin-top: calc(var(--nav-height) * -1);
+  padding-top: var(--nav-height);
+  display: flex;
+  align-items: flex-end;
+  background-color: var(--bg-base);
+  background-size: cover;
+  background-position: center 22%;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+
+.spotlight-video-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.spotlight-video {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  min-width: 177.77vh;
+  height: 56.25vw;
+  min-height: 100%;
+  transform: translate(-50%, -50%) scale(1.26);
+  border: none;
+  pointer-events: none;
+  transition: opacity 1s var(--ease);
+}
+
+.spotlight-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(85deg, rgba(9, 10, 15, 0.96) 0%, rgba(9, 10, 15, 0.78) 38%, rgba(9, 10, 15, 0.15) 75%, transparent 100%),
+    linear-gradient(to top, var(--bg-canvas) 0%, rgba(9, 10, 15, 0.65) 26%, transparent 60%),
+    linear-gradient(to bottom, rgba(9, 10, 15, 0.85) 0%, transparent 24%);
+}
+
+.spotlight-inner {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  padding: 40px 0 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.spotlight-content {
+  max-width: 630px;
+}
+
+.spotlight-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--radius-xs);
+  background: rgba(229, 9, 20, 0.22);
+  border: 1px solid rgba(229, 9, 20, 0.55);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  backdrop-filter: blur(8px);
+}
+
+.spotlight-title {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 900;
+  line-height: 1.06;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+  margin-bottom: 12px;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.75);
+}
+
+.spotlight-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.spotlight-match {
+  color: var(--status-match);
+  font-weight: 800;
+}
+
+.spotlight-pill {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: var(--radius-xs);
+  color: #ffffff;
+  letter-spacing: 0.04em;
+}
+
+.spotlight-desc {
+  font-size: clamp(0.92rem, 1.3vw, 1.02rem);
+  color: var(--text-secondary);
+  line-height: 1.58;
+  margin-bottom: 24px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+.spotlight-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-spotlight-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 11px 26px;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  color: #090a0f;
+  font-weight: 800;
+  font-size: 0.96rem;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  transition: transform var(--duration-fast) var(--ease), background var(--duration-fast) var(--ease);
+}
+
+.btn-spotlight-play:hover {
+  background: rgba(255, 255, 255, 0.9);
+  transform: translateY(-1px);
+}
+
+.btn-spotlight-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 11px 22px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.94rem;
+  cursor: pointer;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+
+.btn-spotlight-secondary:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.btn-spotlight-icon {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Billboard Right Side Controls (Slide Switcher, Pause, Sound, Maturity) */
+.spotlight-controls-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.spotlight-utility-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spotlight-circle-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(9, 10, 15, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: all var(--duration-fast) var(--ease);
+}
+
+.spotlight-circle-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: #ffffff;
+}
+
+.spotlight-maturity-pill {
+  background: rgba(24, 27, 36, 0.78);
+  border-left: 3px solid #e2e8f0;
+  color: #ffffff;
+  padding: 6px 14px 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  backdrop-filter: blur(8px);
+  border-radius: 0 4px 4px 0;
+}
+
+.spotlight-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spotlight-dot-btn {
+  height: 6px;
+  width: 20px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: width var(--duration) var(--ease), background var(--duration) var(--ease);
+}
+
+/* Expand touch target cleanly */
+.spotlight-dot-btn::after {
+  content: '';
+  position: absolute;
+  inset: -14px -4px;
+}
+
+.spotlight-dot-btn.active {
+  width: 36px;
+  background: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .spotlight-billboard {
+    min-height: 460px;
+    margin-top: calc((58px + env(safe-area-inset-top, 0px)) * -1);
+    padding-top: calc(76px + env(safe-area-inset-top, 0px));
+  }
+  .spotlight-video-wrap {
+    display: none;
+  }
+  .spotlight-vignette {
+    background:
+      linear-gradient(to top, var(--bg-canvas) 0%, rgba(9, 10, 15, 0.86) 44%, rgba(9, 10, 15, 0.35) 100%),
+      linear-gradient(to bottom, rgba(9, 10, 15, 0.78) 0%, transparent 25%);
+  }
+  .spotlight-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 40px 0 28px;
+    gap: 18px;
+  }
+  .spotlight-title {
+    font-size: 2rem;
+  }
+  .spotlight-desc {
+    -webkit-line-clamp: 2;
+    margin-bottom: 18px;
+  }
+  .spotlight-actions {
+    width: 100%;
+  }
+  .btn-spotlight-play {
+    flex: 1 1 auto;
+    min-width: 140px;
+  }
+  .spotlight-controls-col {
+    width: 100%;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* ============================================================
+   HORIZONTAL CONTENT SHELVES & POSTER / LANDSCAPE CARDS
+   ============================================================ */
+.netflix-shelf {
+  position: relative;
+  margin-bottom: 38px;
+}
+
+.netflix-shelf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.netflix-shelf-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: clamp(1.12rem, 2vw, 1.4rem);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.netflix-shelf-explore {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  transition: color var(--duration-fast) var(--ease);
+  white-space: nowrap;
+}
+
+.netflix-shelf-explore:hover {
+  color: #ffffff;
+}
+
+.netflix-slider-wrap {
+  position: relative;
+  margin: 0 -24px;
+  padding: 0 24px;
+}
+
+.netflix-slider-track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 24px;
+  padding: 8px 4px 16px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.netflix-slider-track::-webkit-scrollbar {
+  display: none;
+}
+
+.netflix-shelf-arrow {
+  position: absolute;
+  top: 8px;
+  bottom: 16px;
+  z-index: var(--z-card-actions);
+  width: 44px;
+  background: rgba(9, 10, 15, 0.8);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease), background var(--duration-fast) var(--ease);
+}
+
+.netflix-slider-wrap:hover .netflix-shelf-arrow,
+.netflix-slider-wrap:focus-within .netflix-shelf-arrow {
+  opacity: 1;
+}
+
+.netflix-shelf-arrow:hover {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+}
+
+.netflix-shelf-arrow.left { left: 6px; }
+.netflix-shelf-arrow.right { right: 6px; }
+
+@media (hover: none), (max-width: 768px) {
+  .netflix-slider-wrap {
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+  .netflix-slider-track {
+    gap: 10px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+  }
+  .netflix-shelf-arrow {
+    display: none;
+  }
+}
+
+/* ─── Unified Media Card (2:3 Portrait & 16:9 Landscape) ─── */
+.netflix-card {
+  position: relative;
+  flex: 0 0 176px;
+  width: 176px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  scroll-snap-align: start;
+  transition: transform var(--duration) var(--ease), border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+.netflix-card.is-grid {
+  width: 100%;
+  flex: none;
+}
+
+.netflix-card.is-landscape {
+  flex: 0 0 272px;
+  width: 272px;
+}
+
+@media (max-width: 768px) {
+  .netflix-card {
+    flex: 0 0 142px;
+    width: 142px;
+  }
+  .netflix-card.is-landscape {
+    flex: 0 0 228px;
+    width: 228px;
+  }
+}
+
+.netflix-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-lg);
+}
+
+.netflix-card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.netflix-card-poster {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.netflix-card.is-landscape .netflix-card-poster {
+  aspect-ratio: 16 / 9;
+}
+
+.netflix-card-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform var(--duration-slow) var(--ease);
+}
+
+.netflix-card.is-channel .netflix-card-poster {
+  background: linear-gradient(145deg, #f3f4f6 0%, #e5e7eb 100%);
+  padding: 20px;
+}
+
+.netflix-card.is-channel .netflix-card-poster img {
+  object-fit: contain;
+}
+
+.netflix-card:hover .netflix-card-poster img {
+  transform: scale(1.04);
+}
+
+.netflix-card-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(9, 10, 15, 0.82);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  letter-spacing: 0.05em;
+  z-index: 2;
+}
+
+.netflix-card-badge.live {
+  background: var(--accent-solid);
+  border-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.netflix-card-badge.live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  animation: pulse-dot 1.2s infinite;
+}
+
+.media-season-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(9, 10, 15, 0.86);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 2;
+}
+
+.movie-card-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(9, 10, 15, 0.85) 0%, rgba(9, 10, 15, 0.25) 55%, transparent 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.netflix-card:hover .movie-card-overlay,
+.netflix-card-link:focus-visible .movie-card-overlay {
+  opacity: 1;
+}
+
+.movie-play-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent-solid);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(229, 9, 20, 0.55);
+}
+
+.netflix-card-info {
+  padding: 10px 10px 11px;
+}
+
+.netflix-card-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+
+.netflix-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.netflix-card-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--status-match);
+  font-weight: 700;
+}
+
+/* Card Action Buttons (Bookmark / Remove History) with 44px tap hit-slop */
+.card-action-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: var(--z-card-actions);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(9, 10, 15, 0.78);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease), background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+
+.card-action-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.card-action-btn:hover {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  transform: scale(1.06);
+}
+
+.card-action-btn.active {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+}
+
+.card-action-btn--left {
+  right: auto;
+  left: 6px;
+}
+
+/* Continue Watching Progress Bar */
+.netflix-progress-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  z-index: 3;
+}
+
+.netflix-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* ─── Top 10 SVG Rank Cards ─── */
+.netflix-top10-item {
+  display: flex;
+  align-items: flex-end;
+  position: relative;
+  flex: 0 0 236px;
+  width: 236px;
+  scroll-snap-align: start;
+}
+
+.netflix-top10-svg {
+  width: 78px;
+  height: 132px;
+  flex-shrink: 0;
+  margin-right: -18px;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+}
+
+.netflix-top10-card {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  z-index: 2;
+  width: auto;
+}
+
+@media (max-width: 768px) {
+  .netflix-top10-item {
+    flex: 0 0 186px;
+    width: 186px;
+  }
+  .netflix-top10-svg {
+    width: 56px;
+    height: 98px;
+    margin-right: -12px;
+  }
+}

@@ -1,7 +1,7 @@
 import { MongoClient, Db, Collection } from 'mongodb';
 import { IChannel, ICategory, ICountry, IMovie, ISeries } from './types';
 
-const uri = process.env.MONGODB_URI || 'mongodb://localhost:27019/streamhub';
+const uri = process.env.MONGODB_URI || 'mongodb://localhost:27019/moviemania';
 
 let cachedClient: MongoClient | null = null;
 let connectPromise: Promise<MongoClient> | null = null;

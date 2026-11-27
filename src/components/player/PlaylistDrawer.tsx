@@ -35,7 +35,7 @@ export function PlaylistDrawer({ channels, activeChannelId, onSelect, onClose }:
           Channels <span className="count">{channels.length}</span>
         </div>
         {onClose && (
-          <button className="lp-btn sm lp-hide-mobile" onClick={onClose} aria-label="Hide channel list">
+          <button type="button" className="lp-btn sm" onClick={onClose} aria-label="Hide channel list">
             <X size={16} />
           </button>
         )}

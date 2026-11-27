@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Flame, Trophy, Film, Sparkles, Compass } from 'lucide-react';
 import { ITMDBMovie, ISeries } from '@/lib/types';
 import { NetflixSubNav } from '@/components/common/NetflixSubNav';
 import { NetflixRow, RowMediaItem } from '@/components/home/NetflixRow';
 import { MovieCard } from '@/components/movies/MovieCard';
 import { SeriesCard } from '@/components/series/SeriesCard';
+import { MovieHero } from '@/components/movies/MovieHero';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 
@@ -23,37 +24,84 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
   const [viewMode, setViewMode] = useState<'rows' | 'grid'>('rows');
   const [results, setResults] = useState<(ITMDBMovie | ISeries)[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
 
-  // Additional anime shelves
-  const [actionAnime, setActionAnime] = useState<ISeries[]>([]);
-  const [fantasyAnime, setFantasyAnime] = useState<ISeries[]>([]);
+  const actionAnime = useMemo(
+    () =>
+      initialSeries.filter(
+        (s) => !s.genres?.length || s.genres.some((g) => g.toLowerCase().includes('action'))
+      ),
+    [initialSeries]
+  );
+
+  const fantasyAnime = useMemo(
+    () =>
+      initialSeries.filter((s) =>
+        s.genres?.some((g) => /fantasy|adventure|sci-fi/i.test(g))
+      ),
+    [initialSeries]
+  );
+
+  const loadFiltered = useCallback(
+    (signal?: AbortSignal) => {
+      if (selectedGenre === 'All' && viewMode === 'rows') {
+        setResults([]);
+        setIsLoading(false);
+        setFetchError(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setFetchError(false);
+      // Always keep results scoped to Animation / Anime catalog
+      const params = new URLSearchParams({ genre: 'Animation' });
+      if (sortBy) params.set('sortBy', sortBy);
+
+      Promise.all([
+        fetch(`/api/series/search?${params.toString()}`, { signal }).then((r) =>
+          r.ok ? r.json() : { results: [] }
+        ),
+        fetch(`/api/movies/search?${params.toString()}`, { signal }).then((r) =>
+          r.ok ? r.json() : { results: [] }
+        ),
+      ])
+        .then(([seriesRes, moviesRes]) => {
+          const combined: (ITMDBMovie | ISeries)[] = [
+            ...(seriesRes.results || []),
+            ...(moviesRes.results || []),
+          ];
+
+          const filtered =
+            selectedGenre === 'All'
+              ? combined
+              : combined.filter((item: any) => {
+                  const genres: string[] = item.genres || [];
+                  const overview: string = item.overview || '';
+                  return (
+                    genres.some((g) => g.toLowerCase() === selectedGenre.toLowerCase()) ||
+                    overview.toLowerCase().includes(selectedGenre.toLowerCase())
+                  );
+                });
+
+          setResults(filtered);
+        })
+        .catch((err) => {
+          if (err?.name === 'AbortError') return;
+          setFetchError(true);
+          setResults([]);
+        })
+        .finally(() => {
+          if (!signal?.aborted) setIsLoading(false);
+        });
+    },
+    [selectedGenre, sortBy, viewMode]
+  );
 
   useEffect(() => {
-    fetch('/api/series/search?genre=Action&limit=15').then((r) => r.json()).then((d) => setActionAnime(d.results || [])).catch(() => {});
-    fetch('/api/series/search?genre=Fantasy&limit=15').then((r) => r.json()).then((d) => setFantasyAnime(d.results || [])).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (selectedGenre === 'All' && viewMode === 'rows') {
-      setResults([]);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    const params = new URLSearchParams();
-    if (selectedGenre !== 'All') params.set('genre', selectedGenre);
-    if (sortBy) params.set('sortBy', sortBy);
-
-    Promise.all([
-      fetch(`/api/series/search?${params.toString()}`).then((r) => r.json()).then((d) => d.results || []).catch(() => []),
-      fetch(`/api/movies/search?${params.toString()}`).then((r) => r.json()).then((d) => d.results || []).catch(() => []),
-    ])
-      .then(([seriesRes, moviesRes]) => {
-        setResults([...seriesRes, ...moviesRes]);
-      })
-      .finally(() => setIsLoading(false));
-  }, [selectedGenre, sortBy, viewMode]);
+    const controller = new AbortController();
+    loadFiltered(controller.signal);
+    return () => controller.abort();
+  }, [loadFiltered]);
 
   const toRowItems = (itemsList: (ITMDBMovie | ISeries)[]): RowMediaItem[] =>
     itemsList.map((item: any) => ({
@@ -66,6 +114,8 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
       year: String(item.year || item.release_date || '').substring(0, 4),
     }));
 
+  const heroAnimeSeries = initialSeries[0];
+  const heroAnimeMovie = !heroAnimeSeries ? initialMovies[0] : undefined;
   const top10 = initialSeries.slice(0, 10);
   const isFiltered = selectedGenre !== 'All' || viewMode === 'grid';
   const displayedCount = isFiltered ? results.length : initialMovies.length + initialSeries.length;
@@ -73,7 +123,7 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
   return (
     <div>
       <NetflixSubNav
-        title="Anime"
+        title="Anime & Animation"
         genres={ANIME_GENRES}
         selectedGenre={selectedGenre}
         onSelectGenre={setSelectedGenre}
@@ -86,9 +136,9 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
 
       {isFiltered ? (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-              {selectedGenre === 'All' ? 'All Anime' : `${selectedGenre} Anime`}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff' }}>
+              {selectedGenre === 'All' ? 'All Anime & Animation' : `${selectedGenre} Anime & Animation`}
             </h2>
             <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
               {results.length} titles found
@@ -96,23 +146,24 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
           </div>
 
           {isLoading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '80px 0' }}>
-              <LoadingSpinner />
-            </div>
+            <LoadingSpinner label="Loading animated titles..." />
+          ) : fetchError ? (
+            <EmptyState
+              title="Unable to load anime"
+              message="There was a problem loading this selection. Try again."
+              onReset={() => loadFiltered()}
+            />
           ) : results.length === 0 ? (
             <EmptyState
               title="No anime found"
-              message={`No titles found for ${selectedGenre}. Try selecting another genre.`}
-              onReset={() => setSelectedGenre('All')}
+              message={`No animated titles found for ${selectedGenre}. Try selecting another genre.`}
+              onReset={() => {
+                setSelectedGenre('All');
+                setViewMode('rows');
+              }}
             />
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
-                gap: '20px',
-              }}
-            >
+            <div className="media-poster-grid">
               {results.map((item: any) => {
                 const isSeries = item.seasonsCount !== undefined || item.episodes !== undefined;
                 return isSeries ? (
@@ -126,48 +177,49 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
         </div>
       ) : (
         <>
-          {/* Top Anime Series */}
+          <MovieHero
+            series={heroAnimeSeries}
+            movie={heroAnimeMovie}
+            badgeText="FEATURED ANIMATION"
+          />
+
           {initialSeries.length > 0 && (
             <NetflixRow
-              title="Popular Anime Series"
-              icon={<Flame size={22} color="var(--accent)" />}
+              title="Popular Animated Series"
+              icon={<Flame size={20} color="var(--accent-text)" />}
               items={toRowItems(initialSeries)}
             />
           )}
 
-          {/* Top 10 Anime Today */}
           {top10.length > 0 && (
             <NetflixRow
-              title="Top 10 Anime Today"
-              icon={<Trophy size={22} color="#f59e0b" />}
+              title="Top 10 Animated Shows"
+              icon={<Trophy size={20} color="var(--status-rating)" />}
               items={toRowItems(top10)}
-              isTop10={true}
+              isTop10
             />
           )}
 
-          {/* Action Anime */}
           {actionAnime.length > 0 && (
             <NetflixRow
-              title="Action & Shonen Anime"
-              icon={<Sparkles size={22} color="var(--accent)" />}
+              title="Action & Adventure Picks"
+              icon={<Sparkles size={20} color="var(--accent-text)" />}
               items={toRowItems(actionAnime)}
             />
           )}
 
-          {/* Anime Feature Films */}
           {initialMovies.length > 0 && (
             <NetflixRow
-              title="Top Rated Anime Films"
-              icon={<Film size={22} color="var(--accent)" />}
+              title="Top Rated Animated Films"
+              icon={<Film size={20} color="var(--accent-text)" />}
               items={toRowItems(initialMovies)}
             />
           )}
 
-          {/* Fantasy & Supernatural */}
           {fantasyAnime.length > 0 && (
             <NetflixRow
-              title="Fantasy & Supernatural Anime"
-              icon={<Compass size={22} color="var(--accent)" />}
+              title="Fantasy & Sci-Fi Animation"
+              icon={<Compass size={20} color="var(--accent-text)" />}
               items={toRowItems(fantasyAnime)}
             />
           )}

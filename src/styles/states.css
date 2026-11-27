@@ -1,0 +1,197 @@
+/* ============================================================
+   LOADING SKELETONS, SPINNER & ERROR / 404 STATES
+   ============================================================ */
+
+.loading-spinner-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 20px;
+  gap: 14px;
+}
+
+.loading-spinner-ring {
+  width: 42px;
+  height: 42px;
+  border: 3px solid rgba(229, 9, 20, 0.22);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+.loading-spinner-label {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* ─── Layout-Matched Skeleton Grid ─── */
+.page-skeleton-shell {
+  padding: 24px 0 64px;
+}
+
+.skeleton-hero-box {
+  width: 100%;
+  height: clamp(280px, 46vh, 460px);
+  border-radius: var(--radius-xl);
+  margin-bottom: 32px;
+}
+
+.skeleton-shelf-title {
+  width: 210px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 14px;
+}
+
+.skeleton-cards-row {
+  display: flex;
+  gap: 14px;
+  overflow: hidden;
+  margin-bottom: 36px;
+}
+
+.skeleton-poster-card {
+  flex: 0 0 176px;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 768px) {
+  .skeleton-poster-card {
+    flex: 0 0 142px;
+  }
+}
+
+/* ─── Error & Not-Found Pages ─── */
+.error-page-container {
+  min-height: calc(100vh - 140px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px;
+  background: radial-gradient(circle at 50% 25%, rgba(229, 9, 20, 0.08) 0%, transparent 60%);
+}
+
+.error-page-card {
+  max-width: 540px;
+  width: 100%;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 44px 32px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: var(--shadow-xl);
+}
+
+.error-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--accent-muted);
+  border: 1px solid var(--border-active);
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  margin-bottom: 20px;
+}
+
+.error-badge-danger {
+  background: var(--live-bg);
+  border-color: var(--live-border);
+  color: #fca5a5;
+}
+
+.error-title {
+  font-size: clamp(1.65rem, 4vw, 2.3rem);
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-bottom: 12px;
+}
+
+.error-description {
+  color: var(--text-secondary);
+  font-size: 0.94rem;
+  line-height: 1.6;
+  margin-bottom: 28px;
+  max-width: 440px;
+}
+
+.error-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.error-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  background: var(--accent-solid);
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 10px 22px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
+}
+
+.error-btn-primary:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.error-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  background: var(--bg-surface);
+  color: #ffffff;
+  border: 1px solid var(--border);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 10px 20px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+
+.error-btn-secondary:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-hover);
+}
+
+@media (max-width: 640px) {
+  .error-page-card {
+    padding: 32px 20px;
+  }
+  .error-actions {
+    flex-direction: column;
+  }
+  .error-btn-primary,
+  .error-btn-secondary {
+    width: 100%;
+  }
+}

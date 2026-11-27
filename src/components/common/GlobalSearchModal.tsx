@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, X, Loader2, Tv, Clock, Film } from 'lucide-react';
+import { Search, X, Loader2, Tv, Clock, Sparkles } from 'lucide-react';
 import { ITMDBMovie, ISeries, IChannel } from '@/lib/types';
 import { getImageUrl, formatYear, FALLBACK_POSTER } from '@/lib/mediaUtils';
 import { useDebounce } from '@/hooks/useDebounce';
+import { AccessibleModal } from '@/components/common/AccessibleModal';
 
 interface Props {
   isOpen: boolean;
@@ -14,11 +15,11 @@ interface Props {
   onPlayChannel?: (channel: IChannel) => void;
 }
 
+type SearchFilterType = 'all' | 'movie' | 'series' | 'channel';
+
 const STORAGE_KEY = 'moviemania_recent_searches';
 
 const SURPRISE_PICKS = [
-  'Lost in Space',
-  'Aquaman and the Lost Kingdom',
   'Dune: Part Two',
   'Interstellar',
   'Inception',
@@ -26,25 +27,27 @@ const SURPRISE_PICKS = [
   'Arcane',
   'Breaking Bad',
   'The Dark Knight',
-  'Naruto Shippuden',
-  'Jurassic Park',
   'Attack on Titan',
   'Cyberpunk: Edgerunners',
   'Spider-Man: Across the Spider-Verse',
 ];
 
 const DEFAULT_RECOMMENDATIONS = [
-  { id: 'tt5232792', title: 'Lost in Space', type: 'series' as const, year: '2018', poster: 'https://images.metahub.space/poster/medium/tt5232792/img' },
   { id: 'tt15239678', title: 'Dune: Part Two', type: 'movie' as const, year: '2024', poster: 'https://image.tmdb.org/t/p/w200/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg' },
-  { id: 'tt4574334', title: 'Stranger Things', type: 'series' as const, year: '2016', poster: 'https://images.metahub.space/poster/medium/tt4574334/img' },
   { id: 'tt0903747', title: 'Breaking Bad', type: 'series' as const, year: '2008', poster: 'https://images.metahub.space/poster/medium/tt0903747/img' },
+  { id: 'tt4574334', title: 'Stranger Things', type: 'series' as const, year: '2016', poster: 'https://images.metahub.space/poster/medium/tt4574334/img' },
   { id: 'tt0816692', title: 'Interstellar', type: 'movie' as const, year: '2014', poster: 'https://image.tmdb.org/t/p/w200/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg' },
   { id: 'tt1375666', title: 'Inception', type: 'movie' as const, year: '2010', poster: 'https://image.tmdb.org/t/p/w200/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg' },
+  { id: 'tt5232792', title: 'Lost in Space', type: 'series' as const, year: '2018', poster: 'https://images.metahub.space/poster/medium/tt5232792/img' },
 ];
 
 export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
   const router = useRouter();
+  const dialogLabelId = useId();
+  const listboxId = useId();
+
   const [query, setQuery] = useState('');
+  const [filterType, setFilterType] = useState<SearchFilterType>('all');
   const [movies, setMovies] = useState<ITMDBMovie[]>([]);
   const [series, setSeries] = useState<ISeries[]>([]);
   const [channels, setChannels] = useState<IChannel[]>([]);
@@ -52,24 +55,20 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
 
-  // In-memory cache for ultra-fast instant recall
   const searchCacheRef = useRef<Map<string, { movies: ITMDBMovie[]; series: ISeries[]; channels: IChannel[] }>>(
     new Map()
   );
   const abortControllerRef = useRef<AbortController | null>(null);
-
   const inputRef = useRef<HTMLInputElement>(null);
-  const debouncedQuery = useDebounce(query, 160);
+  const itemRefs = useRef<Array<HTMLElement | null>>([]);
+  const debouncedQuery = useDebounce(query, 180);
 
-  // Load recent searches from localStorage
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          setRecentSearches(parsed.slice(0, 6));
-        }
+        if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 6));
       }
     } catch {
       // ignore
@@ -91,8 +90,7 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     });
   }, []);
 
-  const removeRecentSearch = useCallback((term: string, e?: React.MouseEvent) => {
-    e?.stopPropagation();
+  const removeRecentSearch = useCallback((term: string) => {
     setRecentSearches((prev) => {
       const updated = prev.filter((item) => item.toLowerCase() !== term.toLowerCase());
       try {
@@ -104,19 +102,22 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     });
   }, []);
 
-  // Lock body scroll and focus input on open
+  const clearRecentSearches = useCallback(() => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   useEffect(() => {
     if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      setTimeout(() => inputRef.current?.focus(), 60);
       setSelectedIndex(-1);
+      requestAnimationFrame(() => inputRef.current?.focus());
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
   }, [isOpen]);
 
-  // Lightning fast search with client cache & abortable network calls
   useEffect(() => {
     const q = debouncedQuery.trim();
     if (!q) {
@@ -129,8 +130,6 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     }
 
     const cacheKey = q.toLowerCase();
-
-    // Check client in-memory cache first (0ms latency!)
     if (searchCacheRef.current.has(cacheKey)) {
       const cached = searchCacheRef.current.get(cacheKey)!;
       setMovies(cached.movies);
@@ -141,7 +140,6 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
       return;
     }
 
-    // Cancel in-flight search request
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -155,13 +153,13 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
       try {
         const [movRes, serRes, chanRes] = await Promise.all([
           fetch(`/api/movies/search?query=${encodeURIComponent(q)}`, { signal: controller.signal })
-            .then((r) => r.json())
+            .then((r) => (r.ok ? r.json() : { results: [] }))
             .catch(() => ({ results: [] })),
           fetch(`/api/series/search?query=${encodeURIComponent(q)}`, { signal: controller.signal })
-            .then((r) => r.json())
+            .then((r) => (r.ok ? r.json() : { results: [] }))
             .catch(() => ({ results: [] })),
-          fetch(`/api/channels?search=${encodeURIComponent(q)}&limit=8`, { signal: controller.signal })
-            .then((r) => r.json())
+          fetch(`/api/channels?search=${encodeURIComponent(q)}&limit=10`, { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : { channels: [] }))
             .catch(() => ({ channels: [] })),
         ]);
 
@@ -171,19 +169,15 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
         const sers = serRes.results || [];
         const chans = chanRes.channels || [];
 
-        searchCacheRef.current.set(cacheKey, {
-          movies: movs,
-          series: sers,
-          channels: chans,
-        });
+        if (searchCacheRef.current.size > 40) {
+          const oldest = searchCacheRef.current.keys().next().value;
+          if (oldest) searchCacheRef.current.delete(oldest);
+        }
+        searchCacheRef.current.set(cacheKey, { movies: movs, series: sers, channels: chans });
 
         setMovies(movs);
         setSeries(sers);
         setChannels(chans);
-      } catch (err: any) {
-        if (err.name !== 'AbortError') {
-          console.error('Search error:', err);
-        }
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -192,13 +186,9 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     };
 
     fetchAll();
-
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [debouncedQuery]);
 
-  // Combine unified results for keyboard navigation
   type FlatResult =
     | { type: 'movie'; id: string; title: string; year?: string; poster: string | null; href: string }
     | { type: 'series'; id: string; title: string; year?: string; poster: string | null; href: string }
@@ -206,102 +196,121 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
 
   const flatResults: FlatResult[] = useMemo(() => {
     const list: FlatResult[] = [];
-    movies.forEach((m) =>
-      list.push({
-        type: 'movie',
-        id: String(m.id),
-        title: m.title,
-        year: formatYear(m.release_date),
-        poster: m.poster_path || m.backdrop_path,
-        href: `/movies/${m.id}`,
-      })
-    );
-    series.forEach((s) =>
-      list.push({
-        type: 'series',
-        id: String(s.id),
-        title: s.title,
-        year: s.year || 'TV',
-        poster: s.poster || s.backdrop || null,
-        href: `/series/${s.id}`,
-      })
-    );
-    channels.forEach((c) =>
-      list.push({
-        type: 'channel',
-        id: String(c.id),
-        title: c.name,
-        logo: c.logo,
-        channel: c,
-      })
-    );
+    if (filterType === 'all' || filterType === 'movie') {
+      movies.forEach((m) =>
+        list.push({
+          type: 'movie',
+          id: String(m.id),
+          title: m.title,
+          year: formatYear(m.release_date),
+          poster: m.poster_path || m.backdrop_path,
+          href: `/movies/${m.id}`,
+        })
+      );
+    }
+    if (filterType === 'all' || filterType === 'series') {
+      series.forEach((s) =>
+        list.push({
+          type: 'series',
+          id: String(s.id),
+          title: s.title,
+          year: s.year || 'TV',
+          poster: s.poster || s.backdrop || null,
+          href: `/series/${s.id}`,
+        })
+      );
+    }
+    if (filterType === 'all' || filterType === 'channel') {
+      channels.forEach((c) =>
+        list.push({
+          type: 'channel',
+          id: String(c.id),
+          title: c.name,
+          logo: c.logo,
+          channel: c,
+        })
+      );
+    }
     return list;
-  }, [movies, series, channels]);
+  }, [movies, series, channels, filterType]);
 
-  // Keyboard navigation listener
+  // Keep keyboard-selected result visible in scroll viewport
   useEffect(() => {
-    if (!isOpen) return;
+    if (selectedIndex >= 0) {
+      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selectedIndex]);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (e.key === 'ArrowDown') {
-        if (flatResults.length > 0) {
-          e.preventDefault();
-          setSelectedIndex((prev) => (prev + 1) % flatResults.length);
-        }
-      } else if (e.key === 'ArrowUp') {
-        if (flatResults.length > 0) {
-          e.preventDefault();
-          setSelectedIndex((prev) => (prev <= 0 ? flatResults.length - 1 : prev - 1));
-        }
-      } else if (e.key === 'Enter') {
-        if (selectedIndex >= 0 && selectedIndex < flatResults.length) {
-          e.preventDefault();
-          const target = flatResults[selectedIndex];
+  const handleSelectChannel = useCallback(
+    (channel: IChannel) => {
+      saveRecentSearch(channel.name);
+      onClose();
+      if (onPlayChannel) {
+        onPlayChannel(channel);
+      } else {
+        router.push('/#live-directory');
+      }
+    },
+    [onClose, onPlayChannel, router, saveRecentSearch]
+  );
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' && flatResults.length > 0) {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev + 1) % flatResults.length);
+    } else if (e.key === 'ArrowUp' && flatResults.length > 0) {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev <= 0 ? flatResults.length - 1 : prev - 1));
+    } else if (e.key === 'Enter') {
+      if (selectedIndex >= 0 && selectedIndex < flatResults.length) {
+        e.preventDefault();
+        const target = flatResults[selectedIndex];
+        if (target.type === 'channel') {
+          handleSelectChannel(target.channel);
+        } else {
           saveRecentSearch(target.title);
           onClose();
-          if (target.type === 'movie' || target.type === 'series') {
-            router.push(target.href);
-          } else if (target.type === 'channel') {
-            if (onPlayChannel) onPlayChannel(target.channel);
-          }
-        } else if (query.trim()) {
-          saveRecentSearch(query.trim());
+          router.push(target.href);
         }
+      } else if (query.trim()) {
+        saveRecentSearch(query.trim());
       }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, flatResults, selectedIndex, query, saveRecentSearch, router, onPlayChannel]);
-
-  if (!isOpen) return null;
-
-  const handlePickSearch = (term: string) => {
-    setQuery(term);
-    saveRecentSearch(term);
-    inputRef.current?.focus();
+    }
   };
 
   const handleSurpriseMe = () => {
     const randomPick = SURPRISE_PICKS[Math.floor(Math.random() * SURPRISE_PICKS.length)];
-    handlePickSearch(randomPick);
+    setFilterType('all');
+    setQuery(randomPick);
+    saveRecentSearch(randomPick);
+    inputRef.current?.focus();
+  };
+
+  const counts = {
+    all: movies.length + series.length + channels.length,
+    movie: movies.length,
+    series: series.length,
+    channel: channels.length,
   };
 
   return (
-    <div className="netflix-search-overlay" onClick={onClose}>
-      <div className="search-modal-window" onClick={(e) => e.stopPropagation()}>
-        {/* Search Input Bar (Matching Reference) */}
+    <AccessibleModal isOpen={isOpen} onClose={onClose} ariaLabelledBy={dialogLabelId} alignTop>
+      <div className="search-modal-window">
+        <h2 id={dialogLabelId} className="sr-only">
+          Search movies, TV shows, and live channels
+        </h2>
+
+        {/* Search Input Bar */}
         <div className="search-bar-row">
           {isLoading ? (
             <Loader2
               size={20}
-              color="var(--accent)"
-              style={{ animation: 'searchSpin 0.8s linear infinite', flexShrink: 0 }}
+              color="var(--accent-text)"
+              style={{ animation: 'spin 0.8s linear infinite', flexShrink: 0 }}
+              aria-hidden="true"
             />
           ) : (
-            <Search size={20} color="#94a3b8" style={{ flexShrink: 0 }} />
+            <Search size={20} color="var(--text-muted)" style={{ flexShrink: 0 }} aria-hidden="true" />
           )}
 
           <input
@@ -309,48 +318,90 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search movies, series..."
+            onKeyDown={handleInputKeyDown}
+            placeholder="Search movies, series, or live TV..."
             className="search-input-field"
+            role="combobox"
+            aria-expanded={flatResults.length > 0}
+            aria-controls={listboxId}
+            aria-activedescendant={selectedIndex >= 0 ? `search-opt-${selectedIndex}` : undefined}
+            aria-autocomplete="list"
           />
+
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                inputRef.current?.focus();
+              }}
+              className="modal-close-btn"
+              style={{ width: '32px', height: '32px' }}
+              aria-label="Clear search query"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
 
           <button
             type="button"
             onClick={onClose}
-            className="search-clear-circle"
-            title="Close (Esc)"
+            className="modal-close-btn"
+            aria-label="Close search"
           >
-            <X size={15} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
-        {/* "Not sure what to watch? Surprise me" Card (Matching Reference) */}
+        {/* Category Filter Tabs */}
+        <div className="search-filter-tabs" role="tablist" aria-label="Filter search results">
+          {(
+            [
+              { key: 'all', label: 'All' },
+              { key: 'movie', label: 'Movies' },
+              { key: 'series', label: 'TV Shows' },
+              { key: 'channel', label: 'Live TV' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={filterType === tab.key}
+              onClick={() => {
+                setFilterType(tab.key);
+                setSelectedIndex(-1);
+              }}
+              className={`search-filter-tab ${filterType === tab.key ? 'active' : ''}`}
+            >
+              {tab.label}
+              {query.trim() ? ` (${counts[tab.key]})` : ''}
+            </button>
+          ))}
+        </div>
+
+        {/* Surprise Me Card */}
         <div className="search-surprise-card">
           <span className="search-surprise-text">Not sure what to watch?</span>
-          <button
-            type="button"
-            onClick={handleSurpriseMe}
-            className="search-surprise-btn"
-          >
-            <span style={{ fontSize: '1.05rem', lineHeight: 1 }}>🎲</span>
+          <button type="button" onClick={handleSurpriseMe} className="search-surprise-btn">
+            <Sparkles size={15} aria-hidden="true" />
             <span>Surprise me</span>
           </button>
         </div>
 
         {/* Results Vertical List */}
-        <div className="search-results-list">
-          {/* Loading Shimmer State */}
+        <div className="search-results-list" id={listboxId} role="listbox" aria-label="Search results">
           {isLoading && (
-            <div className="search-skeleton-list">
-              {Array.from({ length: 5 }).map((_, i) => (
+            <div>
+              {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="search-skeleton-row">
-                  <div className="search-skeleton-thumb" />
-                  <div className="search-skeleton-text" />
+                  <div className="search-skeleton-thumb skeleton" />
+                  <div className="search-skeleton-text skeleton" />
                 </div>
               ))}
             </div>
           )}
 
-          {/* Results Matches */}
           {!isLoading && query.trim() && flatResults.length > 0 && (
             <>
               {flatResults.map((item, idx) => {
@@ -358,20 +409,23 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
 
                 if (item.type === 'channel') {
                   return (
-                    <div
+                    <button
                       key={`c-${item.id}`}
-                      onClick={() => {
-                        saveRecentSearch(item.title);
-                        onClose();
-                        if (onPlayChannel) onPlayChannel(item.channel);
+                      id={`search-opt-${idx}`}
+                      ref={(el) => {
+                        itemRefs.current[idx] = el;
                       }}
+                      type="button"
+                      role="option"
+                      aria-selected={isFocused}
+                      onClick={() => handleSelectChannel(item.channel)}
                       className={`search-item-row ${isFocused ? 'keyboard-focused' : ''}`}
                     >
-                      <div className="search-item-thumb">
+                      <div className="search-item-thumb is-channel">
                         {item.logo ? (
-                          <img src={item.logo} alt={item.title} />
+                          <img src={item.logo} alt="" />
                         ) : (
-                          <Tv size={20} color="#94a3b8" />
+                          <Tv size={18} aria-hidden="true" />
                         )}
                       </div>
                       <div className="search-item-info">
@@ -381,16 +435,21 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
                           <span>{item.channel.country || 'Global'}</span>
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 }
 
                 const posterUrl = getImageUrl(item.poster);
-
                 return (
                   <Link
                     key={`${item.type}-${item.id}`}
+                    id={`search-opt-${idx}`}
+                    ref={(el) => {
+                      itemRefs.current[idx] = el;
+                    }}
                     href={item.href}
+                    role="option"
+                    aria-selected={isFocused}
                     onClick={() => {
                       saveRecentSearch(item.title);
                       onClose();
@@ -400,7 +459,7 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
                     <div className="search-item-thumb">
                       <img
                         src={posterUrl}
-                        alt={item.title}
+                        alt=""
                         loading="lazy"
                         onError={(e) => {
                           if (e.currentTarget.src !== FALLBACK_POSTER) {
@@ -424,58 +483,51 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
             </>
           )}
 
-          {/* No Results Fallback */}
           {!isLoading && query.trim() && flatResults.length === 0 && (
-            <div className="search-empty-list-message">
-              No titles or channels matched &quot;{query}&quot;
+            <div className="search-empty-message">
+              No titles or channels matched &ldquo;{query}&rdquo;
             </div>
           )}
 
-          {/* Idle State: Recent Searches & Popular Recommendations */}
           {!isLoading && !query.trim() && (
             <>
               {recentSearches.length > 0 && (
                 <div style={{ marginBottom: '8px' }}>
-                  <div
-                    style={{
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      color: '#64748b',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      padding: '4px 12px 6px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <Clock size={13} />
-                    <span>Recent Searches</span>
+                  <div className="search-section-head">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Clock size={13} aria-hidden="true" />
+                      Recent Searches
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearRecentSearches}
+                      className="search-clear-recent-btn"
+                    >
+                      Clear all
+                    </button>
                   </div>
                   {recentSearches.map((term) => (
-                    <div
-                      key={term}
-                      onClick={() => handlePickSearch(term)}
-                      className="search-item-row"
-                      style={{ justifyContent: 'space-between' }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <Clock size={16} color="#64748b" />
-                        <span className="search-item-title">{term}</span>
-                      </div>
+                    <div key={term} className="search-item-wrap">
                       <button
                         type="button"
-                        onClick={(e) => removeRecentSearch(term, e)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#64748b',
-                          cursor: 'pointer',
-                          padding: '4px',
+                        onClick={() => {
+                          setQuery(term);
+                          saveRecentSearch(term);
+                          inputRef.current?.focus();
                         }}
-                        title="Remove"
+                        className="search-item-row"
+                        style={{ paddingRight: '42px' }}
                       >
-                        <X size={14} />
+                        <Clock size={16} color="var(--text-muted)" aria-hidden="true" />
+                        <span className="search-item-title">{term}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeRecentSearch(term)}
+                        className="search-remove-recent"
+                        aria-label={`Remove "${term}" from recent searches`}
+                      >
+                        <X size={14} aria-hidden="true" />
                       </button>
                     </div>
                   ))}
@@ -483,17 +535,8 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
               )}
 
               <div>
-                <div
-                  style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    color: '#64748b',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    padding: '8px 12px 6px',
-                  }}
-                >
-                  Popular Titles
+                <div className="search-section-head">
+                  <span>Popular Titles</span>
                 </div>
                 {DEFAULT_RECOMMENDATIONS.map((item) => (
                   <Link
@@ -506,7 +549,7 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
                     className="search-item-row"
                   >
                     <div className="search-item-thumb">
-                      <img src={item.poster} alt={item.title} loading="lazy" />
+                      <img src={item.poster} alt="" loading="lazy" />
                     </div>
                     <div className="search-item-info">
                       <div className="search-item-title">{item.title}</div>
@@ -523,8 +566,13 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
             </>
           )}
         </div>
+
+        <div className="search-footer-hints" aria-hidden="true">
+          <span>↑↓ Navigate · ↵ Open</span>
+          <span>Esc to close</span>
+        </div>
       </div>
-    </div>
+    </AccessibleModal>
   );
 }
 

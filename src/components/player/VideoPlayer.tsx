@@ -77,12 +77,15 @@ function LivePlayer({
   useEffect(() => writePrefs({ volume, muted: isMuted }), [volume, isMuted]);
   useEffect(() => writePrefs({ guide: guideOpen }), [guideOpen]);
 
-  // Lock page scroll while the player owns the screen.
+  // Lock page scroll while the player owns the screen, and restore focus on close.
   useEffect(() => {
-    const prev = document.body.style.overflow;
+    const prevOverflow = document.body.style.overflow;
+    const prevFocus = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
+    rootRef.current?.focus();
     return () => {
-      document.body.style.overflow = prev;
+      document.body.style.overflow = prevOverflow;
+      prevFocus?.focus?.();
     };
   }, []);
 
@@ -225,6 +228,7 @@ function LivePlayer({
   return (
     <div
       ref={rootRef}
+      tabIndex={-1}
       className={`lp-root ${hasGuide && guideOpen ? 'guide-open' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}
       role="dialog"
       aria-modal="true"

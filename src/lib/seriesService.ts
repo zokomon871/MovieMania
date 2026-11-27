@@ -10,7 +10,8 @@ import { getCachedJson, setCachedJson } from './redis';
 
 const CINEMETA_URL = 'https://v3-cinemeta.strem.io';
 
-// ── In-Memory Ultra-Fast Zero-Latency Cache (0ms) ──
+// ── Bounded In-Memory Zero-Latency Cache ──
+const MAX_MEM_ENTRIES = 250;
 const seriesMemCache = new Map<string, { data: any; exp: number }>();
 
 function getMem<T>(key: string): T | null {
@@ -24,6 +25,10 @@ function getMem<T>(key: string): T | null {
 }
 
 function setMem<T>(key: string, data: T, ttlSec = 300): void {
+  if (seriesMemCache.size >= MAX_MEM_ENTRIES) {
+    const oldest = seriesMemCache.keys().next().value;
+    if (oldest) seriesMemCache.delete(oldest);
+  }
   seriesMemCache.set(key, { data, exp: Date.now() + ttlSec * 1000 });
 }
 

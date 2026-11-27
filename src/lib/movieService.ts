@@ -12,6 +12,7 @@ function toITMDB(m: IMovie): ITMDBMovie {
     overview: m.overview || '',
     release_date: String(m.year || ''),
     vote_average: ratingNum,
+    genres: Array.isArray(m.genres) ? m.genres : [],
     tmdbId: m.tmdbId,
     cast: Array.isArray(m.cast) ? m.cast : [],
     director: Array.isArray(m.director) ? m.director : [],

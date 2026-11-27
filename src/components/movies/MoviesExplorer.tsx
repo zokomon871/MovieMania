@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Flame, Trophy, Film, Clapperboard, Compass } from 'lucide-react';
 import { ITMDBMovie } from '@/lib/types';
 import { NetflixSubNav } from '@/components/common/NetflixSubNav';
@@ -38,8 +38,8 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
   const [viewMode, setViewMode] = useState<'rows' | 'grid'>('rows');
   const [results, setResults] = useState<ITMDBMovie[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
 
-  // Curated genre rows for Netflix-style browsing
   const [actionMovies, setActionMovies] = useState<ITMDBMovie[]>([]);
   const [scifiMovies, setScifiMovies] = useState<ITMDBMovie[]>([]);
   const [comedyMovies, setComedyMovies] = useState<ITMDBMovie[]>([]);
@@ -47,35 +47,63 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
   const [dramaMovies, setDramaMovies] = useState<ITMDBMovie[]>([]);
   const [animationMovies, setAnimationMovies] = useState<ITMDBMovie[]>([]);
 
-  // Fetch genre shelves in the background for rows view
   useEffect(() => {
-    fetch('/api/movies/search?genre=Action&limit=15').then((r) => r.json()).then((d) => setActionMovies(d.results || [])).catch(() => {});
-    fetch('/api/movies/search?genre=Sci-Fi&limit=15').then((r) => r.json()).then((d) => setScifiMovies(d.results || [])).catch(() => {});
-    fetch('/api/movies/search?genre=Comedy&limit=15').then((r) => r.json()).then((d) => setComedyMovies(d.results || [])).catch(() => {});
-    fetch('/api/movies/search?genre=Horror&limit=15').then((r) => r.json()).then((d) => setHorrorMovies(d.results || [])).catch(() => {});
-    fetch('/api/movies/search?genre=Drama&limit=15').then((r) => r.json()).then((d) => setDramaMovies(d.results || [])).catch(() => {});
-    fetch('/api/movies/search?genre=Animation&limit=15').then((r) => r.json()).then((d) => setAnimationMovies(d.results || [])).catch(() => {});
+    const controller = new AbortController();
+    const loadShelf = (genre: string, setter: (v: ITMDBMovie[]) => void) => {
+      fetch(`/api/movies/search?genre=${encodeURIComponent(genre)}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : { results: [] }))
+        .then((d) => setter(d.results || []))
+        .catch(() => {});
+    };
+
+    loadShelf('Action', setActionMovies);
+    loadShelf('Sci-Fi', setScifiMovies);
+    loadShelf('Comedy', setComedyMovies);
+    loadShelf('Horror', setHorrorMovies);
+    loadShelf('Drama', setDramaMovies);
+    loadShelf('Animation', setAnimationMovies);
+
+    return () => controller.abort();
   }, []);
 
-  // Fetch when genre is selected or sorted
+  const loadFiltered = useCallback(
+    (signal?: AbortSignal) => {
+      if (selectedGenre === 'All' && viewMode === 'rows') {
+        setResults([]);
+        setIsLoading(false);
+        setFetchError(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setFetchError(false);
+      const params = new URLSearchParams();
+      if (selectedGenre !== 'All') params.set('genre', selectedGenre);
+      if (sortBy) params.set('sortBy', sortBy);
+
+      fetch(`/api/movies/search?${params.toString()}`, { signal })
+        .then((r) => {
+          if (!r.ok) throw new Error('Failed to load movies');
+          return r.json();
+        })
+        .then((d) => setResults(d.results || []))
+        .catch((err) => {
+          if (err?.name === 'AbortError') return;
+          setFetchError(true);
+          setResults([]);
+        })
+        .finally(() => {
+          if (!signal?.aborted) setIsLoading(false);
+        });
+    },
+    [selectedGenre, sortBy, viewMode]
+  );
+
   useEffect(() => {
-    if (selectedGenre === 'All' && viewMode === 'rows') {
-      setResults([]);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    const params = new URLSearchParams();
-    if (selectedGenre !== 'All') params.set('genre', selectedGenre);
-    if (sortBy) params.set('sortBy', sortBy);
-
-    fetch(`/api/movies/search?${params.toString()}`)
-      .then((r) => r.json())
-      .then((d) => setResults(d.results || []))
-      .catch(() => setResults([]))
-      .finally(() => setIsLoading(false));
-  }, [selectedGenre, sortBy, viewMode]);
+    const controller = new AbortController();
+    loadFiltered(controller.signal);
+    return () => controller.abort();
+  }, [loadFiltered]);
 
   const toRowItems = (moviesList: ITMDBMovie[]): RowMediaItem[] =>
     moviesList.map((m) => ({
@@ -94,7 +122,6 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
 
   return (
     <div>
-      {/* ─── Netflix Sub-Navigation (Title + Genre Dropdown + View Mode) ─── */}
       <NetflixSubNav
         title="Movies"
         genres={MOVIE_GENRES}
@@ -107,11 +134,10 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
         totalCount={displayedCount}
       />
 
-      {/* ─── Filtered Grid View ─── */}
       {isFiltered ? (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff' }}>
               {selectedGenre === 'All' ? 'All Movies' : `${selectedGenre} Movies`}
             </h2>
             <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
@@ -120,23 +146,24 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
           </div>
 
           {isLoading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '80px 0' }}>
-              <LoadingSpinner />
-            </div>
+            <LoadingSpinner label="Loading movies..." />
+          ) : fetchError ? (
+            <EmptyState
+              title="Unable to load movies"
+              message="There was a problem loading this selection. Try again or clear filters."
+              onReset={() => loadFiltered()}
+            />
           ) : results.length === 0 ? (
             <EmptyState
               title="No movies found"
               message={`No movies found for ${selectedGenre}. Try selecting another genre.`}
-              onReset={() => setSelectedGenre('All')}
+              onReset={() => {
+                setSelectedGenre('All');
+                setViewMode('rows');
+              }}
             />
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
-                gap: '20px',
-              }}
-            >
+            <div className="media-poster-grid">
               {results.map((m) => (
                 <MovieCard key={m.id} movie={m} />
               ))}
@@ -144,83 +171,70 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
           )}
         </div>
       ) : (
-        /* ─── Netflix Curated Rows View (Default) ─── */
         <>
-          {heroMovie && (
-            <div style={{ marginBottom: '40px' }}>
-              <MovieHero movie={heroMovie} />
-            </div>
-          )}
+          {heroMovie && <MovieHero movie={heroMovie} badgeText="FEATURED MOVIE" />}
 
-          {/* Trending Blockbusters */}
           {initialTrending.length > 0 && (
             <NetflixRow
               title="Trending Movies"
-              icon={<Flame size={22} color="var(--accent)" />}
+              icon={<Flame size={20} color="var(--accent-text)" />}
               items={toRowItems(initialTrending)}
             />
           )}
 
-          {/* Top 10 in Movies Today */}
           {top10.length > 0 && (
             <NetflixRow
               title="Top 10 Movies Today"
-              icon={<Trophy size={22} color="#f59e0b" />}
+              icon={<Trophy size={20} color="var(--status-rating)" />}
               items={toRowItems(top10)}
-              isTop10={true}
+              isTop10
             />
           )}
 
-          {/* Action & Adventure */}
           {actionMovies.length > 0 && (
             <NetflixRow
               title="Action & Adventure Blockbusters"
-              icon={<Clapperboard size={22} color="var(--accent)" />}
+              icon={<Clapperboard size={20} color="var(--accent-text)" />}
               items={toRowItems(actionMovies)}
             />
           )}
 
-          {/* Sci-Fi & Fantasy */}
           {scifiMovies.length > 0 && (
             <NetflixRow
               title="Sci-Fi & Fantasy Epics"
-              icon={<Compass size={22} color="var(--accent)" />}
+              icon={<Compass size={20} color="var(--accent-text)" />}
               items={toRowItems(scifiMovies)}
             />
           )}
 
-          {/* Critically Acclaimed Dramas */}
           {dramaMovies.length > 0 && (
             <NetflixRow
               title="Critically Acclaimed Dramas"
-              icon={<Film size={22} color="var(--accent)" />}
+              icon={<Film size={20} color="var(--accent-text)" />}
               items={toRowItems(dramaMovies)}
             />
           )}
 
-          {/* Comedy Hits */}
           {comedyMovies.length > 0 && (
             <NetflixRow
               title="Laugh-Out-Loud Comedies"
-              icon={<Film size={22} color="var(--accent)" />}
+              icon={<Film size={20} color="var(--accent-text)" />}
               items={toRowItems(comedyMovies)}
             />
           )}
 
-          {/* Chilling Thrillers & Horror */}
           {horrorMovies.length > 0 && (
             <NetflixRow
               title="Chilling Horror & Thrillers"
-              icon={<Film size={22} color="var(--accent)" />}
+              icon={<Film size={20} color="var(--accent-text)" />}
               items={toRowItems(horrorMovies)}
             />
           )}
 
-          {/* Animation & Anime */}
           {animationMovies.length > 0 && (
             <NetflixRow
               title="Animation & Family Hits"
-              icon={<Film size={22} color="var(--accent)" />}
+              icon={<Film size={20} color="var(--accent-text)" />}
               items={toRowItems(animationMovies)}
             />
           )}

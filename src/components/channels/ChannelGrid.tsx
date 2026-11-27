@@ -5,6 +5,7 @@ import { IChannel } from '@/lib/types';
 import { ChannelCard } from './ChannelCard';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { IFavoriteItem } from '@/hooks/useFavorites';
 
 interface ChannelGridProps {
   channels: IChannel[];
@@ -13,7 +14,7 @@ interface ChannelGridProps {
   favorites: string[];
   offlineChannels?: string[];
   onSelectChannel: (channel: IChannel) => void;
-  onToggleFavorite: (id: string, e: React.MouseEvent) => void;
+  onToggleFavorite: (item: IFavoriteItem, e: React.MouseEvent) => void;
   onResetFilters?: () => void;
 }
 
@@ -46,11 +47,10 @@ export function ChannelGrid({
           isOffline={offlineChannels.includes(channel.id)}
           onSelect={onSelectChannel}
           onToggleFavorite={onToggleFavorite}
-          isGridView
         />
       ))}
     </div>
   );
 }
-export default ChannelGrid;
 
+export default ChannelGrid;

@@ -4,7 +4,7 @@ import React from 'react';
 import { ICategory, ICountry } from '@/lib/types';
 import { CategoryPills } from './CategoryPills';
 import { CountryDropdown } from './CountryDropdown';
-import { X } from 'lucide-react';
+import { Search, Star, X } from 'lucide-react';
 
 interface FilterBarProps {
   categories: ICategory[];
@@ -13,6 +13,11 @@ interface FilterBarProps {
   onSelectCategory: (cat: string) => void;
   selectedCountry: string;
   onSelectCountry: (code: string) => void;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  showFavoritesOnly: boolean;
+  onToggleFavoritesOnly: () => void;
+  onResetFilters: () => void;
   totalChannels: number;
 }
 
@@ -23,9 +28,18 @@ export function FilterBar({
   onSelectCategory,
   selectedCountry,
   onSelectCountry,
+  searchQuery,
+  onSearchChange,
+  showFavoritesOnly,
+  onToggleFavoritesOnly,
+  onResetFilters,
   totalChannels,
 }: FilterBarProps) {
-  const hasActiveFilter = selectedCategory !== 'all' || selectedCountry !== 'ALL';
+  const hasActiveFilter =
+    selectedCategory !== 'all' ||
+    selectedCountry !== 'ALL' ||
+    searchQuery.trim().length > 0 ||
+    showFavoritesOnly;
 
   return (
     <div className="filter-bar-container">
@@ -36,8 +50,30 @@ export function FilterBar({
         totalChannels={totalChannels}
       />
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '16px', flexWrap: 'wrap', gap: '14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <div className="filter-controls-row">
+        <div className="filter-controls-left">
+          <div className="filter-inline-search">
+            <Search size={15} className="filter-inline-search-icon" aria-hidden="true" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Filter live channels..."
+              aria-label="Filter live channels by name"
+              className="filter-inline-input"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="filter-inline-clear"
+                aria-label="Clear channel search"
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
           <CountryDropdown
             countries={countries}
             selectedCountry={selectedCountry}
@@ -45,25 +81,38 @@ export function FilterBar({
             totalChannels={totalChannels}
           />
 
+          <button
+            type="button"
+            onClick={onToggleFavoritesOnly}
+            className={`filter-toggle-chip ${showFavoritesOnly ? 'active' : ''}`}
+            aria-pressed={showFavoritesOnly}
+          >
+            <Star
+              size={14}
+              fill={showFavoritesOnly ? 'currentColor' : 'none'}
+              aria-hidden="true"
+            />
+            <span>Bookmarked</span>
+          </button>
+
           {hasActiveFilter && (
             <button
-              onClick={() => {
-                onSelectCategory('all');
-                onSelectCountry('ALL');
-              }}
-              style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', background: 'rgba(255,255,255,0.08)', border: 'none', borderRadius: '6px', color: 'var(--text-secondary)', fontSize: '0.8rem', cursor: 'pointer' }}
+              type="button"
+              onClick={onResetFilters}
+              className="filter-reset-btn"
             >
-              <X size={14} /> Clear Filters
+              <X size={14} aria-hidden="true" />
+              <span>Clear Filters</span>
             </button>
           )}
         </div>
 
-        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          Showing <strong>{totalChannels.toLocaleString()}</strong> Channels
+        <div className="filter-total-count">
+          Showing <strong style={{ color: '#fff' }}>{totalChannels.toLocaleString()}</strong> Channels
         </div>
       </div>
     </div>
   );
 }
-export default FilterBar;
 
+export default FilterBar;

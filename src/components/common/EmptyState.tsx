@@ -13,23 +13,18 @@ export function EmptyState({
   onReset,
 }: EmptyStateProps) {
   return (
-    <div className="empty-state-card" style={{ textAlign: 'center', padding: '60px 20px', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border)', margin: '40px 0' }}>
-      <div style={{ display: 'inline-flex', padding: '20px', background: 'var(--accent-muted)', borderRadius: '50%', color: 'var(--accent)', marginBottom: '16px' }}>
-        <Tv size={36} />
+    <div className="empty-state-card">
+      <div className="empty-state-icon" aria-hidden="true">
+        <Tv size={32} />
       </div>
-      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#fff', marginBottom: '8px' }}>{title}</h3>
-      <p style={{ color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto 20px auto', fontSize: '0.95rem', lineHeight: 1.5 }}>
-        {message}
-      </p>
+      <h3 className="empty-state-title">{title}</h3>
+      <p className="empty-state-desc">{message}</p>
       {onReset && (
-        <button
-          onClick={onReset}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}
-        >
-          <RefreshCw size={16} /> Reset All Filters
+        <button type="button" onClick={onReset} className="error-btn-primary">
+          <RefreshCw size={16} aria-hidden="true" />
+          <span>Reset All Filters</span>
         </button>
       )}
     </div>
   );
 }
-

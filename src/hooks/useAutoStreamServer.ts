@@ -13,6 +13,7 @@ interface UseAutoStreamServerProps {
   tmdbId?: string | number;
   season?: number;
   episode?: number;
+  onProgress?: (percent: number) => void;
 }
 
 export function useAutoStreamServer({
@@ -21,6 +22,7 @@ export function useAutoStreamServer({
   tmdbId,
   season = 1,
   episode = 1,
+  onProgress,
 }: UseAutoStreamServerProps) {
   const [selectedMode, setSelectedMode] = useState<ServerMode>('auto');
   const [activeServer, setActiveServer] = useState<VODServer>('modiplay');
@@ -29,38 +31,44 @@ export function useAutoStreamServer({
   const [switchMessage, setSwitchMessage] = useState<string | null>(null);
   const [isVerifiedPlaying, setIsVerifiedPlaying] = useState(false);
   const failoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
 
-  // Compute all available stream URLs
   const streamUrls: Record<VODServer, string> =
     type === 'series'
       ? getSeriesStreamUrls(String(id), season, episode, tmdbId)
       : getMovieStreamUrls(id, tmdbId);
 
-  // Load user saved server preference on mount
   useEffect(() => {
     try {
       const saved = localStorage.getItem('moviemania_vod_server');
-      if (saved === 'auto' || saved === 'vidsrc' || saved === 'vidlink' || saved === 'cinesrc' || saved === 'modiplay' || saved === 'iqsmart') {
+      if (
+        saved === 'auto' ||
+        saved === 'vidsrc' ||
+        saved === 'vidlink' ||
+        saved === 'cinesrc' ||
+        saved === 'modiplay' ||
+        saved === 'iqsmart'
+      ) {
         setSelectedMode(saved as ServerMode);
         if (saved !== 'auto') {
           setActiveServer(saved as VODServer);
         }
       }
-    } catch {}
+    } catch {
+      // ignore
+    }
   }, []);
 
-  // Background health check when in auto mode or when media changes
   useEffect(() => {
     if (!id) return;
     let isCancelled = false;
 
-    // Reset failed servers on title change
     setFailedServers(new Set());
     setIsVerifiedPlaying(false);
 
     if (selectedMode === 'auto') {
       const controller = new AbortController();
-
       const queryParams = new URLSearchParams({
         id: String(id),
         type,
@@ -75,13 +83,13 @@ export function useAutoStreamServer({
         .then((data) => {
           if (isCancelled || !data) return;
           if (data.bestServer && data.bestServer !== activeServer) {
-            setSwitchMessage(`Auto-selected fastest server: ${data.bestServer.toUpperCase()}`);
+            setSwitchMessage(`Auto-selected fastest server: ${String(data.bestServer).toUpperCase()}`);
             setActiveServer(data.bestServer);
-            setTimeout(() => setSwitchMessage(null), 3000);
+            setTimeout(() => setSwitchMessage(null), 3200);
           }
         })
         .catch(() => {
-          // Fallback gracefully to default
+          // fallback gracefully
         });
 
       return () => {
@@ -89,42 +97,30 @@ export function useAutoStreamServer({
         controller.abort();
       };
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, type, season, episode, tmdbId, selectedMode]);
 
-  // Failover to next server
   const failoverToNext = useCallback(
     (reason?: string) => {
       setFailedServers((prev) => {
         const nextSet = new Set(prev);
         nextSet.add(activeServer);
 
-        // Find next server in pool not in failed set
         const candidate = SERVER_ORDER.find((s) => !nextSet.has(s));
         if (candidate) {
           setIsSwitching(true);
-          const msg = reason || `Server issue: Auto-switching to ${candidate.toUpperCase()}...`;
-          setSwitchMessage(msg);
+          setSwitchMessage(reason || `Auto-switching to ${candidate.toUpperCase()}...`);
           setActiveServer(candidate);
-
           setTimeout(() => {
             setIsSwitching(false);
             setTimeout(() => setSwitchMessage(null), 3000);
-          }, 800);
+          }, 700);
         } else {
-          // All servers attempted, reset cycle to give another try
           nextSet.clear();
-          const next =
-            activeServer === 'modiplay'
-              ? 'iqsmart'
-              : activeServer === 'iqsmart'
-              ? 'vidsrc'
-              : activeServer === 'vidsrc'
-              ? 'vidlink'
-              : activeServer === 'vidlink'
-              ? 'cinesrc'
-              : 'modiplay';
+          const currentIndex = SERVER_ORDER.indexOf(activeServer);
+          const next = SERVER_ORDER[(currentIndex + 1) % SERVER_ORDER.length];
           setActiveServer(next);
-          setSwitchMessage('Retrying available stream sources...');
+          setSwitchMessage('Retrying available stream mirrors...');
           setTimeout(() => setSwitchMessage(null), 3000);
         }
 
@@ -134,17 +130,14 @@ export function useAutoStreamServer({
     [activeServer]
   );
 
-  // Auto-failover watchdog: if iframe doesn't play or load within 8s in auto mode
   useEffect(() => {
     if (selectedMode !== 'auto' || isVerifiedPlaying) return;
 
-    if (failoverTimeoutRef.current) {
-      clearTimeout(failoverTimeoutRef.current);
-    }
+    if (failoverTimeoutRef.current) clearTimeout(failoverTimeoutRef.current);
 
     failoverTimeoutRef.current = setTimeout(() => {
       if (!isVerifiedPlaying) {
-        failoverToNext(`${activeServer.toUpperCase()} took too long. Auto-switching to next mirror...`);
+        failoverToNext(`${activeServer.toUpperCase()} timed out. Trying next mirror...`);
       }
     }, 9000);
 
@@ -153,16 +146,32 @@ export function useAutoStreamServer({
     };
   }, [activeServer, selectedMode, isVerifiedPlaying, failoverToNext]);
 
-  // Listen to postMessage from embeds (e.g. vidlink sends events)
+  // Listen to player postMessage events for ready & real playback progress
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       try {
         const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-        if (data?.type === 'PLAYER_EVENT' || data?.event === 'ready' || data?.event === 'play' || data?.type === 'vidlink_timeupdate') {
+        if (!data || typeof data !== 'object') return;
+
+        if (
+          data.type === 'PLAYER_EVENT' ||
+          data.event === 'ready' ||
+          data.event === 'play' ||
+          data.type === 'vidlink_timeupdate'
+        ) {
           setIsVerifiedPlaying(true);
           if (failoverTimeoutRef.current) clearTimeout(failoverTimeoutRef.current);
         }
-      } catch {}
+
+        const currentTime = Number(data.currentTime ?? data.data?.currentTime ?? data.time);
+        const duration = Number(data.duration ?? data.data?.duration);
+        if (Number.isFinite(currentTime) && Number.isFinite(duration) && duration > 0) {
+          const pct = Math.min(98, Math.max(5, Math.round((currentTime / duration) * 100)));
+          onProgressRef.current?.(pct);
+        }
+      } catch {
+        // ignore non-JSON messages
+      }
     };
 
     window.addEventListener('message', handleMessage);
@@ -173,25 +182,25 @@ export function useAutoStreamServer({
     setSelectedMode(mode);
     try {
       localStorage.setItem('moviemania_vod_server', mode);
-    } catch {}
+    } catch {
+      // ignore
+    }
 
     if (mode === 'auto') {
-      // Revert to first operational or best server
       setFailedServers(new Set());
       setSwitchMessage('Switched to Auto Detection');
       setTimeout(() => setSwitchMessage(null), 2500);
     } else {
       setActiveServer(mode);
       setIsVerifiedPlaying(false);
-      setSwitchMessage(`Manual server: ${mode.toUpperCase()}`);
+      setSwitchMessage(`Switched to ${mode.toUpperCase()}`);
       setTimeout(() => setSwitchMessage(null), 2500);
     }
   };
 
   const handleNextServer = () => {
     const currentIndex = SERVER_ORDER.indexOf(activeServer);
-    const nextIndex = (currentIndex + 1) % SERVER_ORDER.length;
-    const nextServer = SERVER_ORDER[nextIndex];
+    const nextServer = SERVER_ORDER[(currentIndex + 1) % SERVER_ORDER.length];
     setActiveServer(nextServer);
     setSwitchMessage(`Switched to ${nextServer.toUpperCase()}`);
     setTimeout(() => setSwitchMessage(null), 2500);
@@ -199,9 +208,7 @@ export function useAutoStreamServer({
 
   const markServerLoaded = () => {
     setIsVerifiedPlaying(true);
-    if (failoverTimeoutRef.current) {
-      clearTimeout(failoverTimeoutRef.current);
-    }
+    if (failoverTimeoutRef.current) clearTimeout(failoverTimeoutRef.current);
   };
 
   const markServerError = () => {
@@ -213,6 +220,7 @@ export function useAutoStreamServer({
     activeServer,
     activeUrl: streamUrls[activeServer],
     streamUrls,
+    failedServers,
     isSwitching,
     switchMessage,
     isVerifiedPlaying,
@@ -220,6 +228,5 @@ export function useAutoStreamServer({
     handleNextServer,
     markServerLoaded,
     markServerError,
-    failoverToNext,
   };
 }

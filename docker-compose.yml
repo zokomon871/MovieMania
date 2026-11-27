@@ -8,7 +8,7 @@ services:
     ports:
       - "27019:27017"
     environment:
-      MONGO_INITDB_DATABASE: streamhub
+      MONGO_INITDB_DATABASE: moviemania
     volumes:
       - streamhub_mongo_data:/data/db
 

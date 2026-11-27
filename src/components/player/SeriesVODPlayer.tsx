@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { SkipForward, SkipBack, RefreshCw, ShieldCheck } from 'lucide-react';
+import { SkipForward, SkipBack } from 'lucide-react';
 import { VODServer } from '@/lib/mediaUtils';
 import { useAutoStreamServer } from '@/hooks/useAutoStreamServer';
+import { ServerSwitcher } from './ServerSwitcher';
 
 interface Props {
   seriesId: string;
@@ -15,15 +16,8 @@ interface Props {
   onPrevEpisode?: () => void;
   hasNextEpisode?: boolean;
   onNextEpisode?: () => void;
+  onProgress?: (percent: number) => void;
 }
-
-const SERVER_CONFIG: Array<{ key: VODServer; name: string; badge: string; num: string }> = [
-  { key: 'modiplay', name: 'CineVerse', badge: '1080p', num: '#1' },
-  { key: 'iqsmart', name: 'AutoEmbed 2', badge: '1080p', num: '#2' },
-  { key: 'vidsrc', name: 'VidSrc', badge: 'HD', num: '#3' },
-  { key: 'vidlink', name: 'VidLink', badge: '1080p', num: '#4' },
-  { key: 'cinesrc', name: 'CineSrc', badge: 'HD', num: '#5' },
-];
 
 export function SeriesVODPlayer({
   seriesId,
@@ -35,12 +29,14 @@ export function SeriesVODPlayer({
   onPrevEpisode,
   hasNextEpisode = false,
   onNextEpisode,
+  onProgress,
 }: Props) {
   const {
     selectedMode,
     activeServer,
     activeUrl,
     isSwitching,
+    switchMessage,
     handleSelectMode,
     handleNextServer,
     markServerLoaded,
@@ -51,27 +47,25 @@ export function SeriesVODPlayer({
     tmdbId,
     season,
     episode,
+    onProgress,
   });
 
   return (
     <div style={{ width: '100%' }}>
-      {/* ─── Clean Cinema Video Stage (Native Iframe Provider Player) ─── */}
       <div className="player-stage">
-        {/* Loading Indicator during mirror switch */}
         {isSwitching && (
-          <div className="vod-loading-overlay">
-            <div className="skeleton-shimmer" style={{ width: '48px', height: '48px', borderRadius: '50%' }} />
+          <div className="vod-loading-overlay" role="status" aria-live="polite">
+            <div className="vod-spinner" aria-hidden="true" />
             <span style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
               Connecting to episode stream mirror...
             </span>
           </div>
         )}
 
-        {/* The streaming source iframe */}
         <iframe
           key={activeUrl}
           src={activeUrl}
-          title={title}
+          title={`Playing ${title} Season ${season} Episode ${episode}`}
           allowFullScreen
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
           onLoad={markServerLoaded}
@@ -79,79 +73,26 @@ export function SeriesVODPlayer({
         />
       </div>
 
-      {/* ─── Server Switcher Box ─── */}
-      <div className="server-switcher-box">
-        <div className="server-strip-heading">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>Choose server</span>
-            <span style={{ fontSize: '0.72rem', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <ShieldCheck size={13} /> Auto-healing active
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleNextServer}
-            className="report-issue"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-            title="Having issues? Click to switch to next server mirror"
-          >
-            <RefreshCw size={12} />
-            <span>Try Next Server</span>
-          </button>
-        </div>
+      <ServerSwitcher
+        selectedMode={selectedMode}
+        activeServer={activeServer as VODServer}
+        switchMessage={switchMessage}
+        onSelectMode={handleSelectMode}
+        onNextServer={handleNextServer}
+      />
 
-        <div className="server-grid" id="playerServerGrid">
-          {/* Auto Smart Best Server Chip */}
-          <button
-            type="button"
-            onClick={() => handleSelectMode('auto')}
-            className={`server-chip ${selectedMode === 'auto' ? 'active' : ''}`}
-            aria-pressed={selectedMode === 'auto'}
-            title="Smart auto detection & failover"
-          >
-            <span className="server-dot" />
-            <span className="server-num">⚡</span>
-            <span className="server-name">Auto (Best)</span>
-            <span className="server-badge">SMART</span>
-          </button>
-
-          {/* Configured Mirrors */}
-          {SERVER_CONFIG.map((srv) => {
-            const isCurrent =
-              selectedMode === srv.key || (selectedMode === 'auto' && activeServer === srv.key);
-            return (
-              <button
-                key={srv.key}
-                type="button"
-                onClick={() => handleSelectMode(srv.key)}
-                className={`server-chip ${isCurrent ? 'active' : ''}`}
-                aria-pressed={isCurrent}
-                title={`Switch directly to ${srv.name}`}
-              >
-                <span className="server-dot" />
-                <span className="server-num">{srv.num}</span>
-                <span className="server-name">{srv.name}</span>
-                <span className="server-badge">{srv.badge}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ─── Quick Prev / Next Episode Navigator Bar ─── */}
       <div className="ep-navigator-bar">
         <button
           type="button"
           onClick={onPrevEpisode}
           disabled={!hasPrevEpisode || !onPrevEpisode}
           className="ep-nav-btn"
-          title="Previous Episode"
         >
-          <SkipBack size={15} />
+          <SkipBack size={15} aria-hidden="true" />
           <span>Previous Episode</span>
         </button>
 
-        <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+        <span className="ep-nav-status">
           Season {season} • Episode {episode}
         </span>
 
@@ -160,10 +101,9 @@ export function SeriesVODPlayer({
           onClick={onNextEpisode}
           disabled={!hasNextEpisode || !onNextEpisode}
           className="ep-nav-btn"
-          title="Next Episode"
         >
           <span>Next Episode</span>
-          <SkipForward size={15} />
+          <SkipForward size={15} aria-hidden="true" />
         </button>
       </div>
     </div>

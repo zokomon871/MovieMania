@@ -1,4 +1,18 @@
 import React from 'react';
+import {
+  Flame,
+  Trophy,
+  Newspaper,
+  Film,
+  Clapperboard,
+  Music,
+  Palette,
+  Baby,
+  Globe,
+  FlaskConical,
+  Compass,
+  Tv,
+} from 'lucide-react';
 import { ICategory } from '@/lib/types';
 
 interface CategoryPillsProps {
@@ -8,20 +22,34 @@ interface CategoryPillsProps {
   totalChannels: number;
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
-  all: '🔥',
-  sports: '⚽',
-  news: '📰',
-  movies: '🎬',
-  entertainment: '🍿',
-  music: '🎵',
-  animation: '🎨',
-  kids: '🧸',
-  documentary: '🌍',
-  science: '🚀',
-  lifestyle: '🏖️',
-  general: '📺',
-};
+function getCategoryIcon(id: string) {
+  switch (id.toLowerCase()) {
+    case 'all':
+      return <Flame size={14} aria-hidden="true" />;
+    case 'sports':
+      return <Trophy size={14} aria-hidden="true" />;
+    case 'news':
+      return <Newspaper size={14} aria-hidden="true" />;
+    case 'movies':
+      return <Film size={14} aria-hidden="true" />;
+    case 'entertainment':
+      return <Clapperboard size={14} aria-hidden="true" />;
+    case 'music':
+      return <Music size={14} aria-hidden="true" />;
+    case 'animation':
+      return <Palette size={14} aria-hidden="true" />;
+    case 'kids':
+      return <Baby size={14} aria-hidden="true" />;
+    case 'documentary':
+      return <Globe size={14} aria-hidden="true" />;
+    case 'science':
+      return <FlaskConical size={14} aria-hidden="true" />;
+    case 'lifestyle':
+      return <Compass size={14} aria-hidden="true" />;
+    default:
+      return <Tv size={14} aria-hidden="true" />;
+  }
+}
 
 export function CategoryPills({
   categories,
@@ -30,33 +58,34 @@ export function CategoryPills({
   totalChannels,
 }: CategoryPillsProps) {
   return (
-    <div className="filter-categories-pills">
+    <div className="filter-categories-pills" role="group" aria-label="Channel categories">
       <button
+        type="button"
         onClick={() => onSelectCategory('all')}
         className={`category-pill ${selectedCategory === 'all' ? 'active' : ''}`}
+        aria-pressed={selectedCategory === 'all'}
       >
-        <span>🔥</span> All Channels
+        {getCategoryIcon('all')}
+        <span>All Channels</span>
         {totalChannels > 0 && (
-          <span style={{ opacity: 0.7, fontSize: '0.75rem', marginLeft: '4px' }}>
-            ({totalChannels.toLocaleString()})
-          </span>
+          <span className="category-pill-count">({totalChannels.toLocaleString()})</span>
         )}
       </button>
 
       {categories.map((cat) => {
-        const icon = CATEGORY_ICONS[cat.id.toLowerCase()] || '📺';
         const isActive = selectedCategory === cat.id;
         return (
           <button
             key={cat.id}
+            type="button"
             onClick={() => onSelectCategory(cat.id)}
             className={`category-pill ${isActive ? 'active' : ''}`}
+            aria-pressed={isActive}
           >
-            <span>{icon}</span> {cat.name}
+            {getCategoryIcon(cat.id)}
+            <span>{cat.name}</span>
             {cat.count !== undefined && cat.count > 0 && (
-              <span style={{ opacity: 0.7, fontSize: '0.75rem', marginLeft: '4px' }}>
-                ({cat.count.toLocaleString()})
-              </span>
+              <span className="category-pill-count">({cat.count.toLocaleString()})</span>
             )}
           </button>
         );
@@ -64,4 +93,3 @@ export function CategoryPills({
     </div>
   );
 }
-

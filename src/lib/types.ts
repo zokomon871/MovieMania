@@ -125,6 +125,7 @@ export interface ITMDBMovie {
   overview: string;
   release_date: string;
   vote_average: number;
+  genres?: string[];
   tmdbId?: string | number;
   cast?: string[];
   director?: string[];

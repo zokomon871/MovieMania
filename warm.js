@@ -40,7 +40,7 @@ function loadEnv() {
 
 loadEnv();
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27019/streamhub';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27019/moviemania';
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6389';
 const CINEMETA_URL = 'https://v3-cinemeta.strem.io';
 

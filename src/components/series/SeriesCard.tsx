@@ -27,15 +27,14 @@ export function SeriesCard({ series, rank, onSelect }: SeriesCardProps) {
   };
 
   return (
-    <div style={{ position: 'relative' }}>
+    <article className="netflix-card is-grid">
       <Link
         href={`/series/${series.id}`}
-        prefetch={true}
+        prefetch
         onClick={handleClick}
-        className="movie-card-item"
-        style={{ textDecoration: 'none' }}
+        className="netflix-card-link"
       >
-        <div className="movie-poster-box">
+        <div className="netflix-card-poster">
           <img
             src={poster}
             alt={series.title}
@@ -47,37 +46,33 @@ export function SeriesCard({ series, rank, onSelect }: SeriesCardProps) {
             }}
           />
 
-          {rank !== undefined && (
-            <div className="media-rank-badge">
-              #{rank}
-            </div>
-          )}
+          <div className="netflix-card-badge">
+            {rank !== undefined ? `#${rank}` : 'SERIES'}
+          </div>
 
-          {series.seasonsCount && series.seasonsCount > 1 ? (
+          {series.seasonsCount && series.seasonsCount > 1 && (
             <div className="media-season-pill">
-              <Layers size={11} color="var(--accent)" />
-              {series.seasonsCount} S
+              <Layers size={11} color="var(--accent-text)" aria-hidden="true" />
+              <span>{series.seasonsCount}S</span>
             </div>
-          ) : (
-            <div className="media-hd-pill">TV</div>
           )}
 
-          <div className="movie-card-overlay">
+          <div className="movie-card-overlay" aria-hidden="true">
             <div className="movie-play-btn">
-              <Play size={20} fill="#fff" />
+              <Play size={18} fill="currentColor" style={{ marginLeft: '2px' }} />
             </div>
           </div>
         </div>
 
-        <div style={{ marginTop: '8px' }}>
-          <h4 className="media-card-title" title={series.title}>
+        <div className="netflix-card-info">
+          <h3 className="netflix-card-title" title={series.title}>
             {series.title}
-          </h4>
-          <div className="media-card-meta">
+          </h3>
+          <div className="netflix-card-meta">
             <span>{series.year || 'Series'}</span>
-            <span className="media-card-rating">
-              <Star size={12} fill="var(--accent)" />
-              {formatRating(series.rating)}
+            <span className="netflix-card-rating">
+              <Star size={11} fill="currentColor" aria-hidden="true" />
+              <span>{formatRating(series.rating)}</span>
             </span>
           </div>
         </div>
@@ -86,31 +81,26 @@ export function SeriesCard({ series, rank, onSelect }: SeriesCardProps) {
       <button
         type="button"
         onClick={(e) =>
-          toggleFavorite({
-            id,
-            type: 'series',
-            title: series.title,
-            poster: series.poster,
-            backdrop: series.backdrop,
-            rating: series.rating,
-            year: series.year,
-          }, e)
+          toggleFavorite(
+            {
+              id,
+              type: 'series',
+              title: series.title,
+              poster: series.poster,
+              backdrop: series.backdrop,
+              rating: series.rating,
+              year: series.year,
+            },
+            e
+          )
         }
-        className={`card-favorite-btn ${inList ? 'active' : ''}`}
-        style={{
-          position: 'absolute',
-          top: '8px',
-          right: '8px',
-          zIndex: 5,
-          background: 'rgba(0,0,0,0.65)',
-          borderRadius: '50%',
-          padding: '6px',
-        }}
-        title={inList ? 'In My List' : 'Add to My List'}
+        className={`card-action-btn ${inList ? 'active' : ''}`}
+        aria-pressed={inList}
+        aria-label={inList ? `Remove ${series.title} from My List` : `Add ${series.title} to My List`}
       >
-        {inList ? <Check size={14} color="var(--accent)" /> : <Plus size={14} color="#fff" />}
+        {inList ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
       </button>
-    </div>
+    </article>
   );
 }
 
