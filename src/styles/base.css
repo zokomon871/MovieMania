@@ -19,7 +19,7 @@ html, body {
   background: var(--bg-canvas);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 100%;
   line-height: 1.6;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
@@ -52,6 +52,9 @@ html, body {
 .skip-link:focus {
   top: 16px;
 }
+
+#main-content { scroll-margin-top: calc(var(--nav-height) + 16px); }
+#main-content:focus { outline: none; }
 
 /* ─── Global Keyboard Focus Ring ─── */
 :focus-visible {
@@ -88,7 +91,7 @@ textarea:focus-visible {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(ellipse at 18% 0%, rgba(229, 9, 20, 0.055) 0%, transparent 48%),
+    radial-gradient(ellipse at 18% 0%, var(--accent-muted) 0%, transparent 48%),
     radial-gradient(ellipse at 82% 100%, rgba(59, 130, 246, 0.04) 0%, transparent 50%);
 }
 
@@ -103,18 +106,12 @@ textarea:focus-visible {
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding-inline: var(--page-gutter);
   position: relative;
   z-index: var(--z-base);
 }
 
-@media (max-width: 768px) {
-  .container { padding: 0 16px; }
-}
-
-@media (max-width: 380px) {
-  .container { padding: 0 12px; }
-}
+button, input, select, textarea { font-family: inherit; }
 
 /* ─── Shared Keyframes ─── */
 @keyframes fadeIn {
@@ -163,6 +160,7 @@ textarea:focus-visible {
     scroll-behavior: auto;
   }
   *, *::before, *::after {
+    scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

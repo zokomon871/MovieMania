@@ -7,6 +7,7 @@ import {
   saveDiscoveredSeriesToDb,
 } from './seriesDb';
 import { getCachedJson, setCachedJson } from './redis';
+import { getCatalog, getLatestCatalog, recentPopular } from './freshCatalog';
 
 const CINEMETA_URL = 'https://v3-cinemeta.strem.io';
 
@@ -50,128 +51,88 @@ function hasDuplicateEpisodes(eps: IEpisode[]): boolean {
 }
 
 export async function getTrendingSeries(limit = 20): Promise<ISeries[]> {
-  const cacheKey = `series:realtime:trending:l${limit}:v2`;
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit) || 20));
+  const cacheKey = `series:fresh:recent-popular:l${safeLimit}:v3`;
   const mem = getMem<ISeries[]>(cacheKey);
-  if (mem && mem.length > 0) return mem;
-
+  if (mem) return mem;
   const cached = await getCachedJson<ISeries[]>(cacheKey);
-  if (cached && cached.length > 0) {
-    setMem(cacheKey, cached, 300);
+  if (cached) {
+    setMem(cacheKey, cached, 120);
     return cached;
   }
-
-  console.log('[Series] ⚡ Fetching real-time trending series from live feed...');
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(`${CINEMETA_URL}/catalog/series/top.json`, {
-      signal: controller.signal,
-      next: { revalidate: 900 },
-    });
-    clearTimeout(timeout);
-
-    if (res.ok) {
-      const metas = (await res.json()).metas || [];
-      const items = metas.map(normalizeMeta).filter((s: ISeries) => s.id && s.title).slice(0, limit);
-      if (items.length > 0) {
-        setMem(cacheKey, items, 300);
-        await setCachedJson(cacheKey, items, 900);
-        saveDiscoveredSeriesToDb(items).catch(() => {});
-        return items;
-      }
-    }
-  } catch (err: any) {
-    console.warn('[Series] ⚠️ Live trending series fetch error, falling back to database:', err.message);
+    const items = recentPopular(await getCatalog('series', 'top'), safeLimit).map(normalizeMeta);
+    setMem(cacheKey, items, 120);
+    await setCachedJson(cacheKey, items, 120);
+    return items;
+  } catch (error) {
+    console.warn('[Series] Recent popular feed unavailable:', error);
+    return [];
   }
-
-  const local = await getTrendingSeriesFromDb(limit);
-  setMem(cacheKey, local, 120);
-  return local;
 }
 
 export async function getPopularSeries(page = 1, limit = 20): Promise<ISeries[]> {
-  const cacheKey = `series:realtime:popular:p${page}:l${limit}:v2`;
+  const safePage = Math.max(1, Math.min(100, Math.floor(page) || 1));
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit) || 20));
+  const cacheKey = `series:fresh:popular:p${safePage}:l${safeLimit}:v3`;
   const mem = getMem<ISeries[]>(cacheKey);
-  if (mem && mem.length > 0) return mem;
-
+  if (mem) return mem;
   const cached = await getCachedJson<ISeries[]>(cacheKey);
-  if (cached && cached.length > 0) {
-    setMem(cacheKey, cached, 300);
+  if (cached) {
+    setMem(cacheKey, cached, 120);
     return cached;
   }
-
-  console.log(`[Series] ⚡ Fetching real-time popular series (page ${page}) from live feed...`);
   try {
-    const skip = Math.max(0, (page - 1) * limit);
-    const url = skip > 0 ? `${CINEMETA_URL}/catalog/series/top/skip=${skip}.json` : `${CINEMETA_URL}/catalog/series/top.json`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-
-    const res = await fetch(url, {
-      signal: controller.signal,
-      next: { revalidate: 900 },
-    });
-    clearTimeout(timeout);
-
-    if (res.ok) {
-      const metas = (await res.json()).metas || [];
-      const items = metas.map(normalizeMeta).filter((s: ISeries) => s.id && s.title).slice(0, limit);
-      if (items.length > 0) {
-        setMem(cacheKey, items, 300);
-        await setCachedJson(cacheKey, items, 900);
-        saveDiscoveredSeriesToDb(items).catch(() => {});
-        return items;
-      }
-    }
-  } catch (err: any) {
-    console.warn(`[Series] ⚠️ Live popular series fetch error (page ${page}), falling back to database:`, err.message);
+    const extra = safePage > 1 ? `skip=${(safePage - 1) * safeLimit}` : '';
+    const items = (await getCatalog('series', 'top', extra)).slice(0, safeLimit).map(normalizeMeta);
+    setMem(cacheKey, items, 120);
+    await setCachedJson(cacheKey, items, 120);
+    return items;
+  } catch (error) {
+    console.warn(`[Series] Popular feed unavailable (page ${safePage}):`, error);
+    return [];
   }
+}
 
-  const local = await getPopularSeriesFromDb(page, limit);
-  setMem(cacheKey, local, 120);
-  return local;
+export async function getLatestSeries(limit = 20): Promise<ISeries[]> {
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit) || 20));
+  const year = new Date().getUTCFullYear();
+  const cacheKey = `series:fresh:latest:${year}:l${safeLimit}:v3`;
+  const mem = getMem<ISeries[]>(cacheKey);
+  if (mem) return mem;
+  const cached = await getCachedJson<ISeries[]>(cacheKey);
+  if (cached) {
+    setMem(cacheKey, cached, 120);
+    return cached;
+  }
+  try {
+    const items = (await getLatestCatalog('series')).slice(0, safeLimit).map(normalizeMeta);
+    setMem(cacheKey, items, 120);
+    await setCachedJson(cacheKey, items, 120);
+    return items;
+  } catch (error) {
+    console.warn('[Series] Latest feed unavailable:', error);
+    return [];
+  }
 }
 
 export async function searchSeries(query = '', genre = '', sortBy = 'rating', minRating = 0, page = 1): Promise<ISeries[]> {
   const q = query.trim();
   if (!q && (!genre || genre === 'All')) return [];
 
-  const cacheKey = `search:series:${q.toLowerCase()}:${genre}:${sortBy}:${page}`;
-  const cached = await getCachedJson<ISeries[]>(cacheKey);
-  if (cached && cached.length > 0) {
-    return cached;
-  }
-
-  const local = await searchSeriesFromDb(q, genre, sortBy, minRating, page, 24);
-  if (local.length > 0) {
-    console.log(`[Series] ✅ Found ${local.length} series in database for "${q || genre}".`);
-    await setCachedJson(cacheKey, local, 7200);
-    return local;
-  }
-
   try {
-    const endpoint = q
-      ? `/catalog/series/top/search=${encodeURIComponent(q)}.json`
-      : (genre && genre !== 'All'
-      ? `/catalog/series/top/genre=${encodeURIComponent(genre)}.json`
-      : `/catalog/series/top.json`);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-
-    const res = await fetch(`${CINEMETA_URL}${endpoint}`, { signal: controller.signal });
-    clearTimeout(timeout);
-
-    if (!res.ok) return [];
-    const items = ((await res.json()).metas || []).map(normalizeMeta);
-    if (items.length > 0) {
-      saveDiscoveredSeriesToDb(items).catch(() => {});
-      await setCachedJson(cacheKey, items, 7200);
-    }
-    return items;
-  } catch (err: any) {
-    console.warn('[Series] ⚠️ Search error:', err.message);
-    return [];
+    const skip = Math.max(0, (Math.floor(page) - 1) * 24);
+    const filter = q ? `search=${encodeURIComponent(q)}` : `genre=${encodeURIComponent(genre)}`;
+    const extra = skip ? `${filter}&skip=${skip}` : filter;
+    const metas = await getCatalog('series', 'top', extra);
+    const items = metas.map(normalizeMeta).filter((s) => (s.rating || 0) >= minRating);
+    if (sortBy === 'year') items.sort((a, b) => String(b.year).localeCompare(String(a.year)));
+    else if (sortBy === 'title') items.sort((a, b) => a.title.localeCompare(b.title));
+    else if (sortBy === 'rating') items.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    return items.slice(0, 24);
+  } catch (error) {
+    console.warn('[Series] Live search unavailable:', error);
+    return q ? searchSeriesFromDb(q, genre, sortBy, minRating, page, 24) : [];
   }
 }
 

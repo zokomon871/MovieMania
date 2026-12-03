@@ -38,7 +38,7 @@ export function AccessibleModal({
       if (!root) return;
       if (!root.contains(document.activeElement)) {
         const first = root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-        first?.focus();
+        (first || root).focus();
       }
     });
 
@@ -54,7 +54,11 @@ export function AccessibleModal({
           containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
         ).filter((el) => el.offsetParent !== null);
 
-        if (focusables.length === 0) return;
+        if (focusables.length === 0) {
+          e.preventDefault();
+          containerRef.current.focus();
+          return;
+        }
 
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
@@ -94,6 +98,7 @@ export function AccessibleModal({
         aria-modal="true"
         aria-labelledby={ariaLabelledBy}
         aria-label={ariaLabel}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{ width: '100%', display: 'flex', justifyContent: 'center' }}
       >

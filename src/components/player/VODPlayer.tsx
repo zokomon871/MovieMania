@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { VODServer } from '@/lib/mediaUtils';
 import { useAutoStreamServer } from '@/hooks/useAutoStreamServer';
 import { ServerSwitcher } from './ServerSwitcher';
+import { SkipControls } from './SkipControls';
 
 interface VODPlayerProps {
   tmdbId?: string | number;
@@ -13,6 +14,7 @@ interface VODPlayerProps {
 }
 
 export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const {
     selectedMode,
     activeServer,
@@ -43,6 +45,7 @@ export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps)
         )}
 
         <iframe
+          ref={iframeRef}
           key={activeUrl}
           src={activeUrl}
           title={`Playing ${title}`}
@@ -50,6 +53,12 @@ export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps)
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
           onLoad={markServerLoaded}
           onError={markServerError}
+        />
+        <SkipControls
+          type="movie"
+          imdbId={String(imdbId || '')}
+          activeServer={activeServer}
+          iframeRef={iframeRef}
         />
       </div>
 

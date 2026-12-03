@@ -18,6 +18,7 @@ import { ShortcutsModal } from './ShortcutsModal';
 import { GlobalSearchModal } from '@/components/common/GlobalSearchModal';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useGlobalPlayer } from '@/context/PlayerContext';
+import { ThemePicker } from './ThemePicker';
 
 export function Navigation() {
   const pathname = usePathname();
@@ -159,6 +160,7 @@ export function Navigation() {
             {/* Mobile quick jump to Live TV */}
             <Link href="/#live-directory" className="nav-mobile-live-pill" aria-label="Jump to Live TV directory">
               <span className="nav-mobile-live-dot" aria-hidden="true" />
+              <Tv className="nav-mobile-live-icon" size={19} aria-hidden="true" />
               <span>Live TV</span>
             </Link>
 
@@ -170,7 +172,7 @@ export function Navigation() {
             >
               <Search size={16} aria-hidden="true" />
               <span className="nav-search-label">Search...</span>
-              <kbd className="nav-search-kbd">⌘K</kbd>
+              <kbd className="nav-search-kbd">Ctrl K</kbd>
             </button>
 
             <Link
@@ -194,6 +196,8 @@ export function Navigation() {
             >
               <Keyboard size={18} aria-hidden="true" />
             </button>
+
+            <ThemePicker />
 
             <div className="profile-menu-wrap" ref={profileMenuRef}>
               <button

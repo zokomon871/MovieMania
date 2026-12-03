@@ -1,6 +1,6 @@
 import React from 'react';
-import { getTrendingMovies, getPopularMovies } from '@/lib/tmdb';
-import { getTrendingSeries } from '@/lib/seriesService';
+import { getTrendingMovies, getPopularMovies, getLatestMovies } from '@/lib/tmdb';
+import { getTrendingSeries, getPopularSeries, getLatestSeries } from '@/lib/seriesService';
 import {
   fetchCategoriesService,
   fetchCountriesService,
@@ -24,7 +24,10 @@ export default async function HomePage() {
   const [
     trendingMoviesRes,
     popularMoviesRes,
+    latestMoviesRes,
+    trendingSeriesRes,
     popularSeriesRes,
+    latestSeriesRes,
     categoriesRes,
     countriesRes,
     sportsRes,
@@ -32,7 +35,10 @@ export default async function HomePage() {
   ] = await Promise.allSettled([
     getTrendingMovies(),
     getPopularMovies(1),
+    getLatestMovies(),
     getTrendingSeries(20),
+    getPopularSeries(1, 20),
+    getLatestSeries(20),
     fetchCategoriesService(),
     fetchCountriesService(),
     fetchChannelsService({ category: 'sports', limit: 15 }),
@@ -43,7 +49,10 @@ export default async function HomePage() {
     <HomeClient
       trendingMovies={trendingMoviesRes.status === 'fulfilled' ? trendingMoviesRes.value : []}
       popularMovies={popularMoviesRes.status === 'fulfilled' ? popularMoviesRes.value : []}
+      latestMovies={latestMoviesRes.status === 'fulfilled' ? latestMoviesRes.value : []}
+      trendingSeries={trendingSeriesRes.status === 'fulfilled' ? trendingSeriesRes.value : []}
       popularSeries={popularSeriesRes.status === 'fulfilled' ? popularSeriesRes.value : []}
+      latestSeries={latestSeriesRes.status === 'fulfilled' ? latestSeriesRes.value : []}
       categories={categoriesRes.status === 'fulfilled' ? categoriesRes.value : []}
       countries={countriesRes.status === 'fulfilled' ? countriesRes.value : []}
       sportsChannels={sportsRes.status === 'fulfilled' ? sportsRes.value.channels : []}

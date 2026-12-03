@@ -1,12 +1,11 @@
 import { ITMDBMovie, IMovie } from './types';
 import {
-  getTrendingMoviesFromDb,
-  getPopularMoviesFromDb,
   searchMoviesFromDb,
   getMovieByIdFromDb,
   saveDiscoveredMoviesToDb,
 } from './movieService';
 import { getCachedJson, setCachedJson } from './redis';
+import { getCatalog, getLatestCatalog, recentPopular } from './freshCatalog';
 
 const CINEMETA_URL = 'https://v3-cinemeta.strem.io';
 
@@ -49,152 +48,85 @@ function normalizeMeta(m: any): ITMDBMovie {
 }
 
 export async function getTrendingMovies(): Promise<ITMDBMovie[]> {
-  const cacheKey = 'movies:realtime:trending:v2';
+  const cacheKey = 'movies:fresh:recent-popular:v3';
   const mem = getMem<ITMDBMovie[]>(cacheKey);
-  if (mem && mem.length > 0) return mem;
-
+  if (mem) return mem;
   const cached = await getCachedJson<ITMDBMovie[]>(cacheKey);
-  if (cached && cached.length > 0) {
-    setMem(cacheKey, cached, 300);
+  if (cached) {
+    setMem(cacheKey, cached, 120);
     return cached;
   }
-
-  console.log('[Movies] ⚡ Fetching real-time trending movies from live feed...');
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(`${CINEMETA_URL}/catalog/movie/top.json`, {
-      signal: controller.signal,
-      next: { revalidate: 900 },
-    });
-    clearTimeout(timeout);
-
-    if (res.ok) {
-      const metas = (await res.json()).metas || [];
-      const items = metas.map(normalizeMeta).filter((m: ITMDBMovie) => m.id && m.title);
-      if (items.length > 0) {
-        setMem(cacheKey, items, 300);
-        await setCachedJson(cacheKey, items, 900);
-        saveDiscoveredMoviesToDb(
-          items.map((m: ITMDBMovie) => ({
-            id: String(m.id),
-            title: m.title,
-            year: m.release_date,
-            overview: m.overview,
-            poster: m.poster_path,
-            backdrop: m.backdrop_path,
-            rating: m.vote_average,
-            type: 'movie',
-            tmdbId: m.tmdbId,
-          }))
-        ).catch(() => {});
-        return items;
-      }
-    }
-  } catch (err: any) {
-    console.warn('[Movies] ⚠️ Live trending fetch error, falling back to database:', err.message);
+    const items = recentPopular(await getCatalog('movie', 'top')).map(normalizeMeta);
+    setMem(cacheKey, items, 120);
+    await setCachedJson(cacheKey, items, 120);
+    return items;
+  } catch (error) {
+    console.warn('[Movies] Recent popular feed unavailable:', error);
+    return [];
   }
-
-  const local = await getTrendingMoviesFromDb(20);
-  setMem(cacheKey, local, 120);
-  return local;
 }
 
 export async function getPopularMovies(page = 1): Promise<ITMDBMovie[]> {
-  const cacheKey = `movies:realtime:popular:p${page}:v2`;
+  const safePage = Math.max(1, Math.min(100, Math.floor(page) || 1));
+  const cacheKey = `movies:fresh:popular:p${safePage}:v3`;
   const mem = getMem<ITMDBMovie[]>(cacheKey);
-  if (mem && mem.length > 0) return mem;
-
+  if (mem) return mem;
   const cached = await getCachedJson<ITMDBMovie[]>(cacheKey);
-  if (cached && cached.length > 0) {
-    setMem(cacheKey, cached, 300);
+  if (cached) {
+    setMem(cacheKey, cached, 120);
     return cached;
   }
-
-  console.log(`[Movies] ⚡ Fetching real-time popular movies (page ${page}) from live feed...`);
   try {
-    const skip = Math.max(0, (page - 1) * 20);
-    const url = skip > 0 ? `${CINEMETA_URL}/catalog/movie/top/skip=${skip}.json` : `${CINEMETA_URL}/catalog/movie/top.json`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-
-    const res = await fetch(url, {
-      signal: controller.signal,
-      next: { revalidate: 900 },
-    });
-    clearTimeout(timeout);
-
-    if (res.ok) {
-      const metas = (await res.json()).metas || [];
-      const items = metas.map(normalizeMeta).filter((m: ITMDBMovie) => m.id && m.title);
-      if (items.length > 0) {
-        setMem(cacheKey, items, 300);
-        await setCachedJson(cacheKey, items, 900);
-        saveDiscoveredMoviesToDb(
-          items.map((m: ITMDBMovie) => ({
-            id: String(m.id),
-            title: m.title,
-            year: m.release_date,
-            overview: m.overview,
-            poster: m.poster_path,
-            backdrop: m.backdrop_path,
-            rating: m.vote_average,
-            type: 'movie',
-            tmdbId: m.tmdbId,
-          }))
-        ).catch(() => {});
-        return items;
-      }
-    }
-  } catch (err: any) {
-    console.warn(`[Movies] ⚠️ Live popular fetch error (page ${page}), falling back to database:`, err.message);
+    const extra = safePage > 1 ? `skip=${(safePage - 1) * 20}` : '';
+    const items = (await getCatalog('movie', 'top', extra)).slice(0, 20).map(normalizeMeta);
+    setMem(cacheKey, items, 120);
+    await setCachedJson(cacheKey, items, 120);
+    return items;
+  } catch (error) {
+    console.warn(`[Movies] Popular feed unavailable (page ${safePage}):`, error);
+    return [];
   }
+}
 
-  const local = await getPopularMoviesFromDb(page, 20);
-  setMem(cacheKey, local, 120);
-  return local;
+export async function getLatestMovies(): Promise<ITMDBMovie[]> {
+  const year = new Date().getUTCFullYear();
+  const cacheKey = `movies:fresh:latest:${year}:v3`;
+  const mem = getMem<ITMDBMovie[]>(cacheKey);
+  if (mem) return mem;
+  const cached = await getCachedJson<ITMDBMovie[]>(cacheKey);
+  if (cached) {
+    setMem(cacheKey, cached, 120);
+    return cached;
+  }
+  try {
+    const items = (await getLatestCatalog('movie')).slice(0, 20).map(normalizeMeta);
+    setMem(cacheKey, items, 120);
+    await setCachedJson(cacheKey, items, 120);
+    return items;
+  } catch (error) {
+    console.warn('[Movies] Latest feed unavailable:', error);
+    return [];
+  }
 }
 
 export async function searchMovies(query = '', genre = '', sortBy = 'rating', minRating = 0, page = 1): Promise<ITMDBMovie[]> {
   const q = query.trim();
   if (!q && (!genre || genre === 'All')) return [];
 
-  const cacheKey = `search:movies:${q.toLowerCase()}:${genre}:${sortBy}:${page}`;
-  const cached = await getCachedJson<ITMDBMovie[]>(cacheKey);
-  if (cached && cached.length > 0) {
-    return cached;
-  }
-
-  const local = await searchMoviesFromDb(q, genre, sortBy, minRating, page, 24);
-  if (local.length > 0) {
-    console.log(`[Movies] ✅ Found ${local.length} titles in database for "${q || genre}".`);
-    await setCachedJson(cacheKey, local, 7200);
-    return local;
-  }
-
   try {
-    const endpoint = q ? `/catalog/movie/top/search=${encodeURIComponent(q)}.json` : `/catalog/movie/top/genre=${encodeURIComponent(genre)}.json`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-
-    const res = await fetch(`${CINEMETA_URL}${endpoint}`, { signal: controller.signal });
-    clearTimeout(timeout);
-
-    if (!res.ok) return [];
-    const rawMetas = (await res.json()).metas || [];
-    const toSave: IMovie[] = rawMetas.filter((m: any) => m.id && m.name).map((m: any) => ({
-      id: m.id, title: m.name, year: m.releaseInfo || m.year || '', overview: m.description || '', poster: m.poster || null, backdrop: m.background || m.poster || null, rating: m.imdbRating ? parseFloat(m.imdbRating) : 0, genres: Array.isArray(m.genres) ? m.genres : genre && genre !== 'All' ? [genre] : [], type: 'movie',
-    }));
-    if (toSave.length > 0) saveDiscoveredMoviesToDb(toSave).catch(() => {});
-
-    const results = rawMetas.map(normalizeMeta);
-    if (results.length > 0) {
-      await setCachedJson(cacheKey, results, 7200);
-    }
-    return results;
-  } catch (err: any) {
-    console.warn('[Movies] ⚠️ Search error:', err.message);
-    return [];
+    const skip = Math.max(0, (Math.floor(page) - 1) * 24);
+    const filter = q ? `search=${encodeURIComponent(q)}` : `genre=${encodeURIComponent(genre)}`;
+    const extra = skip ? `${filter}&skip=${skip}` : filter;
+    const metas = await getCatalog('movie', 'top', extra);
+    const items = metas.map(normalizeMeta).filter((m) => m.vote_average >= minRating);
+    if (sortBy === 'year') items.sort((a, b) => String(b.release_date).localeCompare(String(a.release_date)));
+    else if (sortBy === 'title') items.sort((a, b) => a.title.localeCompare(b.title));
+    else if (sortBy === 'rating') items.sort((a, b) => b.vote_average - a.vote_average);
+    return items.slice(0, 24);
+  } catch (error) {
+    console.warn('[Movies] Live search unavailable:', error);
+    return q ? searchMoviesFromDb(q, genre, sortBy, minRating, page, 24) : [];
   }
 }
 

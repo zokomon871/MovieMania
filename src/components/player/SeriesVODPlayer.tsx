@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { SkipForward, SkipBack } from 'lucide-react';
 import { VODServer } from '@/lib/mediaUtils';
 import { useAutoStreamServer } from '@/hooks/useAutoStreamServer';
 import { ServerSwitcher } from './ServerSwitcher';
+import { SkipControls } from './SkipControls';
 
 interface Props {
   seriesId: string;
@@ -31,6 +32,7 @@ export function SeriesVODPlayer({
   onNextEpisode,
   onProgress,
 }: Props) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const {
     selectedMode,
     activeServer,
@@ -63,6 +65,7 @@ export function SeriesVODPlayer({
         )}
 
         <iframe
+          ref={iframeRef}
           key={activeUrl}
           src={activeUrl}
           title={`Playing ${title} Season ${season} Episode ${episode}`}
@@ -70,6 +73,16 @@ export function SeriesVODPlayer({
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
           onLoad={markServerLoaded}
           onError={markServerError}
+        />
+        <SkipControls
+          type="series"
+          imdbId={seriesId}
+          season={season}
+          episode={episode}
+          activeServer={activeServer}
+          iframeRef={iframeRef}
+          hasNextEpisode={hasNextEpisode}
+          onNextEpisode={onNextEpisode}
         />
       </div>
 

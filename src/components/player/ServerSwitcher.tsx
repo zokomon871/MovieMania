@@ -88,6 +88,7 @@ export function ServerSwitcher({
           );
         })}
       </div>
+      <p className="server-skip-hint">For Skip Intro and Skip Credits, choose CineSrc. Buttons appear when timing data is available.</p>
     </div>
   );
 }

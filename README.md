@@ -23,13 +23,13 @@
 - **Stream Watchdog & Auto-Prune:** Background health checker pings `.m3u8` streams using byte-range headers (`Range: bytes=0-100`) to immediately detect 404s, 403 geo-blocks, or timeouts (> 3s), keeping your channel grid 100% active.
 
 ### 🎬 2. VOD Cinema (Movies & TV Series)
-- **Extensive Catalog:** Popular, trending, and genre-categorized titles across 12 distinct genres (Action, Sci-Fi, Comedy, Horror, Drama, Animation, etc.).
+- **Fresh Catalog:** Latest movies and series come from Cinemeta's current-year New catalogs; Popular comes from its Top catalogs. The key-free Trending Recent shelves select popular titles released in the current or previous calendar year. Open catalog pages refresh every 3 minutes, while server feed caches expire after 2 minutes. Cinemeta controls how often its source data changes.
 - **Dual Stream Servers:** Instant 1-click switcher between **VidSrc** and **VidLink** (`vidlink.pro`) directly within the video player header, with client-side preference remembered in `localStorage`.
 - **TV Series Navigation:** Clean multi-season and episode picker with automatic next-episode sequencing and canonical numbering.
-- **Just-In-Time (JIT) Ingestion:** If a movie or series isn't yet stored in MongoDB when a user searches for it, the backend fetches metadata from Cinemeta on the fly, saves it to MongoDB, and returns it immediately for zero-lag subsequent queries.
+- **Just-In-Time (JIT) Details:** Opening a title fetches its current Cinemeta metadata and saves it to MongoDB for subsequent views.
 
 ### ⚡ 3. High-Performance Caching & Architecture
-- **In-Memory Redis Layer:** Redis caching across popular titles, trending lists, channel categories, and stream health status with automated 5-hour TTL (`18,000s`).
+- **In-Memory Redis Layer:** Catalog lists use a 2-minute cache; channel categories and stream health retain their own cache lifetimes.
 - **Graceful Fallback:** Automatically bypasses Redis if offline without interrupting database queries or user playback.
 - **Full Text Search:** MongoDB text indexing across titles, alternative names, descriptions, and genres.
 

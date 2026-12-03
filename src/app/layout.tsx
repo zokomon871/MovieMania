@@ -1,10 +1,25 @@
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import '@/styles/globals.css';
 import { LibraryProvider } from '@/context/LibraryContext';
 import { PlayerProvider } from '@/context/PlayerContext';
 import { Navigation } from '@/components/layout/Navigation';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { Footer } from '@/components/layout/Footer';
+
+const bodyFont = localFont({
+  src: '../../public/fonts/dm-sans.woff2',
+  variable: '--font-dm-sans',
+  weight: '100 1000',
+  display: 'swap',
+});
+
+const displayFont = localFont({
+  src: '../../public/fonts/barlow-condensed-700.woff2',
+  variable: '--font-barlow-condensed',
+  weight: '700',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'MovieMania — Stream Movies, TV Shows & Live TV',
@@ -21,14 +36,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${bodyFont.variable} ${displayFont.variable}`} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&display=swap"
-          rel="stylesheet"
-        />
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('moviemania_theme');if(['ocean','violet','emerald'].includes(t))document.documentElement.dataset.theme=t}catch(e){}` }} />
       </head>
       <body>
         <a href="#main-content" className="skip-link">

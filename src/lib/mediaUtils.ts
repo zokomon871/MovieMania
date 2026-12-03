@@ -15,7 +15,7 @@ export function getMovieStreamUrls(id: string | number, tmdbId?: string | number
     iqsmart: `https://streams.iqsmartgames.com/embed/movie/${id}?key=${IQ_KEY}`,
     vidsrc: `https://vidsrc.mov/embed/movie/${id}`,
     vidlink: `https://vidlink.pro/movie/${numericId || id}?primaryColor=ffd200`,
-    cinesrc: `https://cinesrc.st/embed/movie/${id}`,
+    cinesrc: `https://cinesrc.st/embed/movie/${numericId || id}?autoplay=true`,
   };
 }
 
@@ -31,7 +31,7 @@ export function getSeriesStreamUrls(id: string, season = 1, episode = 1, tmdbId?
     iqsmart: `https://streams.iqsmartgames.com/embed/tv/${tvId}/${season}/${episode}?key=${IQ_KEY}`,
     vidsrc: `https://vidsrc.mov/embed/tv/${id}/${season}/${episode}`,
     vidlink: `https://vidlink.pro/tv/${numericId || id}/${season}/${episode}?primaryColor=ffd200`,
-    cinesrc: `https://cinesrc.st/embed/tv/${id}?s=${season}&e=${episode}`,
+    cinesrc: `https://cinesrc.st/embed/tv/${tvId}?s=${season}&e=${episode}&autoplay=true&autonext=false`,
   };
 }
 
@@ -47,6 +47,7 @@ export const FALLBACK_POSTER = 'https://images.unsplash.com/photo-1489599849927-
 
 export function getImageUrl(path: string | null, size: 'w500' | 'original' = 'w500'): string {
   if (!path) return FALLBACK_POSTER;
+  if (path.startsWith('/media/')) return path;
   if (path.startsWith('http')) return path;
   return `https://image.tmdb.org/t/p/${size}${path}`;
 }

@@ -1,22 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import {
-  Play,
-  Info,
-  Plus,
-  Check,
-  Volume2,
-  VolumeX,
-  Sparkles,
-  Pause,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
-import { IChannel } from '@/lib/types';
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Clapperboard, Pause, Play, Plus, Star, X } from 'lucide-react';
+import { AccessibleModal } from '@/components/common/AccessibleModal';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useGlobalPlayer } from '@/context/PlayerContext';
+import { getImageUrl, formatRating } from '@/lib/mediaUtils';
+import { IChannel } from '@/lib/types';
 
 export interface BillboardItem {
   id: string;
@@ -27,56 +19,47 @@ export interface BillboardItem {
   poster?: string;
   rating?: number;
   year?: string;
-  badge?: string;
   category?: string;
-  streamUrl?: string;
+  channel?: IChannel;
   trailerKey?: string;
-  maturity?: string;
 }
+
+export const SPORTS_BACKDROP = 'https://images.unsplash.com/photo-1517649763962-0c623266ddc0?q=80&w=1920&auto=format&fit=crop';
 
 export const DEFAULT_BILLBOARD_SLIDES: BillboardItem[] = [
   {
     id: 'tt15239678',
     type: 'movie',
     title: 'Dune: Part Two',
-    overview:
-      'Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.',
-    backdrop: 'https://image.tmdb.org/t/p/original/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg',
-    rating: 8.6,
+    overview: 'Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.',
+    backdrop: '/media/dune-part-two-wide.jpg',
+    poster: '/media/dune-part-two-poster.jpg',
     year: '2024',
-    badge: '#1 IN MOVIES TODAY',
-    category: 'Sci-Fi • Adventure',
+    category: 'Sci-Fi · Adventure',
     trailerKey: 'Way9Dexny3w',
-    maturity: '16+',
   },
   {
     id: 'tt0903747',
     type: 'series',
     title: 'Breaking Bad',
-    overview:
-      "A high school chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing methamphetamine to secure his family's future.",
-    backdrop: 'https://image.tmdb.org/t/p/original/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg',
-    rating: 9.5,
-    year: '2008 - 2013',
-    badge: 'ALL TIME TOP RATED',
-    category: 'Crime • Drama • Thriller',
+    overview: 'A high school chemistry teacher facing a terminal diagnosis teams up with a former student to secure his family’s future.',
+    backdrop: '/media/breaking-bad-wide.jpg',
+    poster: '/media/breaking-bad-poster.jpg',
+    year: '2008–2013',
+    category: 'Crime · Drama',
     trailerKey: 'HhesaQXLuRY',
-    maturity: 'TV-MA',
   },
   {
     id: 'redbulltv.us',
     type: 'channel',
     title: 'Red Bull TV HD',
-    overview:
-      'Extreme sports, live motorsport championships, cliff diving, and global adventure broadcasts streaming live 24/7.',
-    backdrop:
-      'https://images.unsplash.com/photo-1517649763962-0c623266ddc0?q=80&w=1920&auto=format&fit=crop',
-    rating: 9.1,
-    year: 'LIVE',
-    badge: 'FEATURED LIVE BROADCAST',
-    category: 'Extreme Sports • 1080p',
-    streamUrl: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8',
-    maturity: '13+',
+    overview: 'Watch live motorsport, cliff diving and adventure sports from around the world.',
+    backdrop: SPORTS_BACKDROP,
+    category: 'Extreme sports',
+    channel: {
+      id: 'redbulltv.us', name: 'Red Bull TV HD', country: 'US', categories: ['Sports'], is_nsfw: false,
+      streams: [{ channel: 'redbulltv.us', url: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8' }],
+    },
   },
 ];
 
@@ -86,244 +69,155 @@ interface Props {
 }
 
 export function NetflixBillboard({ slides, onPlayChannel }: Props) {
-  const activeSlides = slides && slides.length > 0 ? slides : DEFAULT_BILLBOARD_SLIDES;
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
-  const [isAutoPaused, setIsAutoPaused] = useState(false);
-  const [allowTrailer, setAllowTrailer] = useState(false);
-
+  const items = slides?.length ? slides : DEFAULT_BILLBOARD_SLIDES;
+  const [index, setIndex] = useState(0);
+  const [rotating, setRotating] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [trailerOpen, setTrailerOpen] = useState(false);
   const { isFavorite, toggleFavorite } = useFavorites();
   const { openChannel } = useGlobalPlayer();
 
-  const safeIndex = currentIndex % activeSlides.length;
-  const current = activeSlides[safeIndex] || DEFAULT_BILLBOARD_SLIDES[0];
-  const inFavorites = isFavorite(current.id);
-  const matchScore = Math.min(99, Math.max(70, Math.round((current.rating || 8.4) * 10)));
+  const activeIndex = index % items.length;
+  const current = items[activeIndex];
+  const saved = isFavorite(current.id);
+  const channel = current.channel;
+  const artwork = getImageUrl(current.backdrop, 'original');
 
-  // Only enable background trailer iframe on desktop & when reduced-motion is NOT requested
   useEffect(() => {
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const desktopQuery = window.matchMedia('(min-width: 769px)');
-    const update = () => {
-      setAllowTrailer(!motionQuery.matches && desktopQuery.matches);
-      if (motionQuery.matches) {
-        setIsAutoPaused(true);
-      }
-    };
-    update();
-    motionQuery.addEventListener('change', update);
-    desktopQuery.addEventListener('change', update);
-    return () => {
-      motionQuery.removeEventListener('change', update);
-      desktopQuery.removeEventListener('change', update);
-    };
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setRotating(!motion.matches);
+    const update = () => { if (motion.matches) setRotating(false); };
+    motion.addEventListener('change', update);
+    return () => motion.removeEventListener('change', update);
   }, []);
 
   useEffect(() => {
-    setIsPlayingVideo(false);
-    if (!allowTrailer || !current.trailerKey || isAutoPaused) return;
-    const videoTimer = setTimeout(() => setIsPlayingVideo(true), 1200);
-    return () => clearTimeout(videoTimer);
-  }, [safeIndex, current.trailerKey, allowTrailer, isAutoPaused]);
-
-  useEffect(() => {
-    if (activeSlides.length <= 1 || isAutoPaused) return;
-    const slideTimer = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % activeSlides.length);
+    if (!rotating || hovered || trailerOpen || items.length < 2) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setIndex((previous) => (previous + 1) % items.length);
     }, 16000);
-    return () => clearInterval(slideTimer);
-  }, [activeSlides.length, isAutoPaused]);
+    return () => window.clearInterval(timer);
+  }, [rotating, hovered, trailerOpen, items.length]);
 
-  const handlePlay = (e: React.MouseEvent) => {
-    if (current.type === 'channel') {
-      e.preventDefault();
-      const ch: IChannel = {
-        id: current.id,
-        name: current.title,
-        country: 'Global',
-        categories: [current.category || 'Sports'],
-        is_nsfw: false,
-        logo: current.poster,
-        streams: [
-          {
-            channel: current.id,
-            url: current.streamUrl || 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8',
-          },
-        ],
-      };
-      if (onPlayChannel) onPlayChannel(ch);
-      else openChannel(ch);
-    }
-  };
-
-  const playHref =
-    current.type === 'movie'
-      ? `/movies/${current.id}`
-      : current.type === 'series'
-      ? `/series/${current.id}`
-      : '/#live-directory';
-
-  const youtubeEmbedUrl =
-    allowTrailer && current.trailerKey && !isAutoPaused
-      ? `https://www.youtube-nocookie.com/embed/${current.trailerKey}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${current.trailerKey}&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1`
-      : null;
+  function showSlide(next: number) {
+    setRotating(false);
+    setIndex((next + items.length) % items.length);
+  }
 
   return (
-    <section
-      className="spotlight-billboard"
-      style={{ backgroundImage: `url(${current.backdrop})` }}
-      aria-label="Featured spotlight"
-    >
-      {youtubeEmbedUrl && (
-        <div className="spotlight-video-wrap" aria-hidden="true">
-          <iframe
-            key={`${current.trailerKey}-${isMuted}`}
-            src={youtubeEmbedUrl}
-            title={`${current.title} trailer preview`}
-            className="spotlight-video"
-            tabIndex={-1}
-            allow="autoplay; encrypted-media; picture-in-picture"
-            style={{ opacity: isPlayingVideo ? 1 : 0 }}
-          />
-        </div>
-      )}
+    <div className="container spotlight-frame">
+      <section
+        className="spotlight-billboard"
+        aria-label="Featured titles"
+        aria-roledescription="carousel"
+        onFocusCapture={(event) => {
+          if (event.target.matches(':focus-visible') && !event.currentTarget.contains(event.relatedTarget)) {
+            setRotating(false);
+          }
+        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        <Image
+          src={artwork}
+          alt=""
+          fill
+          sizes="(min-width: 1440px) 1328px, 100vw"
+          priority={activeIndex === 0}
+          unoptimized={!artwork.startsWith('/media/')}
+          className="spotlight-art"
+        />
+        <div className="spotlight-vignette" aria-hidden="true" />
 
-      <div className="spotlight-vignette" aria-hidden="true" />
-
-      <div className="container spotlight-inner">
-        <div className="spotlight-content">
-          {current.badge && (
+        <div className="spotlight-inner">
+          <div className="spotlight-content" aria-live={rotating ? 'off' : 'polite'} aria-atomic="true">
             <div className="spotlight-badge">
-              <Sparkles size={13} color="var(--accent-text)" aria-hidden="true" />
-              <span>{current.badge}</span>
+              {channel ? 'Featured live channel' : current.type === 'series' ? 'Featured series' : 'Featured film'}
             </div>
-          )}
-
-          <h1 className="spotlight-title">{current.title}</h1>
-
-          <div className="spotlight-meta">
-            <span className="spotlight-match">{matchScore}% Match</span>
-            {current.year && <span>{current.year}</span>}
-            <span className="spotlight-pill">
-              {current.type === 'channel' ? 'LIVE HD' : 'ULTRA HD'}
-            </span>
-            {current.category && <span>• {current.category}</span>}
+            <h1 className="spotlight-title">{current.title}</h1>
+            <div className="spotlight-meta">
+              {!!current.rating && current.rating > 0 && (
+                <span className="spotlight-rating" aria-label={`Rated ${formatRating(current.rating)} out of 10`}>
+                  <Star size={15} fill="currentColor" aria-hidden="true" /> {formatRating(current.rating)}
+                </span>
+              )}
+              {current.year && <span>{current.year}</span>}
+              {current.category && <span>{current.category}</span>}
+            </div>
+            {current.overview && <p className="spotlight-desc">{current.overview}</p>}
           </div>
-
-          <p className="spotlight-desc">{current.overview}</p>
 
           <div className="spotlight-actions">
-            <Link href={playHref} onClick={handlePlay} className="btn-spotlight-play">
-              <Play size={19} fill="currentColor" aria-hidden="true" />
-              <span>{current.type === 'channel' ? 'Watch Live' : 'Watch Now'}</span>
-            </Link>
-
-            <Link href={playHref} prefetch className="btn-spotlight-secondary">
-              <Info size={19} aria-hidden="true" />
-              <span>Details</span>
-            </Link>
-
+            {channel ? (
+              <button type="button" onClick={() => (onPlayChannel || openChannel)(channel)} className="btn-spotlight-play">
+                <Play size={18} fill="currentColor" aria-hidden="true" /> Watch live
+              </button>
+            ) : (
+              <Link href={`/${current.type === 'series' ? 'series' : 'movies'}/${current.id}`} className="btn-spotlight-play">
+                {current.type === 'series' ? 'View series' : 'View film'} <ArrowUpRight size={19} aria-hidden="true" />
+              </Link>
+            )}
             <button
               type="button"
-              onClick={(e) =>
-                toggleFavorite(
-                  {
-                    id: current.id,
-                    type: current.type,
-                    title: current.title,
-                    backdrop: current.backdrop,
-                    poster: current.poster,
-                    rating: current.rating,
-                    year: current.year,
-                    category: current.category,
-                    streams: current.streamUrl
-                      ? [{ channel: current.id, url: current.streamUrl }]
-                      : undefined,
-                  },
-                  e
-                )
-              }
-              className="btn-spotlight-secondary btn-spotlight-icon"
-              aria-pressed={inFavorites}
-              aria-label={inFavorites ? `Remove ${current.title} from My List` : `Add ${current.title} to My List`}
+              aria-label={`${saved ? 'Remove' : 'Add'} ${current.title} ${saved ? 'from' : 'to'} My List`}
+              aria-pressed={saved}
+              className="btn-spotlight-secondary"
+              onClick={(event) => toggleFavorite({
+                id: current.id, type: current.type, title: current.title, poster: current.poster,
+                backdrop: current.backdrop, year: current.year, rating: current.rating,
+                category: current.category, country: channel?.country, streams: channel?.streams,
+              }, event)}
             >
-              {inFavorites ? (
-                <Check size={20} color="var(--status-match)" aria-hidden="true" />
-              ) : (
-                <Plus size={20} aria-hidden="true" />
-              )}
+              {saved ? <Check size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
+              My List
             </button>
-          </div>
-        </div>
-
-        <div className="spotlight-controls-col">
-          <div className="spotlight-utility-row">
-            {activeSlides.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCurrentIndex((prev) => (prev - 1 + activeSlides.length) % activeSlides.length)
-                  }
-                  className="spotlight-circle-btn"
-                  aria-label="Previous featured slide"
-                >
-                  <ChevronLeft size={18} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAutoPaused((p) => !p)}
-                  className="spotlight-circle-btn"
-                  aria-pressed={isAutoPaused}
-                  aria-label={isAutoPaused ? 'Resume slide rotation' : 'Pause slide rotation'}
-                >
-                  {isAutoPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentIndex((prev) => (prev + 1) % activeSlides.length)}
-                  className="spotlight-circle-btn"
-                  aria-label="Next featured slide"
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </button>
-              </>
-            )}
-
-            {allowTrailer && current.trailerKey && !isAutoPaused && (
-              <button
-                type="button"
-                onClick={() => setIsMuted((prev) => !prev)}
-                className="spotlight-circle-btn"
-                aria-pressed={!isMuted}
-                aria-label={isMuted ? 'Unmute trailer preview' : 'Mute trailer preview'}
-              >
-                {isMuted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+            {current.trailerKey && (
+              <button type="button" className="spotlight-trailer-btn" onClick={() => { setRotating(false); setTrailerOpen(true); }}>
+                <Clapperboard size={18} aria-hidden="true" /> Trailer
               </button>
             )}
-
-            <div className="spotlight-maturity-pill">{current.maturity || '16+'}</div>
           </div>
+        </div>
 
-          {activeSlides.length > 1 && (
-            <div className="spotlight-dots" role="tablist" aria-label="Spotlight slides">
-              {activeSlides.map((slide, idx) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === safeIndex}
-                  aria-label={`Show slide ${idx + 1}: ${slide.title}`}
-                  onClick={() => setCurrentIndex(idx)}
-                  className={`spotlight-dot-btn ${idx === safeIndex ? 'active' : ''}`}
-                />
+        {items.length > 1 && (
+          <div className="spotlight-controls">
+            <div className="spotlight-dots" role="group" aria-label="Choose featured title">
+              {items.map((slide, i) => (
+                <button key={slide.id} type="button" aria-label={`Show ${slide.title}`} aria-pressed={i === activeIndex}
+                  onClick={() => showSlide(i)} className="spotlight-dot-btn" />
               ))}
             </div>
+            <div className="spotlight-utility-row">
+              <button type="button" onClick={() => showSlide(activeIndex - 1)} className="spotlight-circle-btn" aria-label="Previous featured title">
+                <ChevronLeft size={19} aria-hidden="true" />
+              </button>
+              <button type="button" onClick={() => setRotating((value) => !value)} className="spotlight-circle-btn"
+                aria-label={rotating ? 'Pause slide rotation' : 'Start slide rotation'}>
+                {rotating ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+              </button>
+              <button type="button" onClick={() => showSlide(activeIndex + 1)} className="spotlight-circle-btn" aria-label="Next featured title">
+                <ChevronRight size={19} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <AccessibleModal isOpen={trailerOpen} onClose={() => setTrailerOpen(false)} ariaLabel={`${current.title} trailer`}>
+        <div className="modal-card trailer-dialog">
+          <div className="modal-header">
+            <h2 className="modal-title">{current.title} trailer</h2>
+            <button type="button" className="modal-close-btn" aria-label="Close trailer" onClick={() => setTrailerOpen(false)}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          {trailerOpen && current.trailerKey && (
+            <iframe src={`https://www.youtube-nocookie.com/embed/${current.trailerKey}?autoplay=1&playsinline=1`}
+              title={`${current.title} trailer`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
           )}
         </div>
-      </div>
-    </section>
+      </AccessibleModal>
+    </div>
   );
 }
 

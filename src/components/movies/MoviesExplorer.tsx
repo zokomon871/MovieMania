@@ -9,6 +9,7 @@ import { MovieCard } from './MovieCard';
 import { MovieHero } from './MovieHero';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { useCatalogRefresh } from '@/hooks/useCatalogRefresh';
 
 export const MOVIE_GENRES = [
   'All',
@@ -30,9 +31,11 @@ interface Props {
   heroMovie?: ITMDBMovie;
   initialTrending: ITMDBMovie[];
   initialPopular: ITMDBMovie[];
+  initialLatest: ITMDBMovie[];
 }
 
-export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: Props) {
+export function MoviesExplorer({ heroMovie, initialTrending, initialPopular, initialLatest }: Props) {
+  useCatalogRefresh();
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [sortBy, setSortBy] = useState('rating');
   const [viewMode, setViewMode] = useState<'rows' | 'grid'>('rows');
@@ -118,7 +121,7 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
 
   const top10 = initialPopular.slice(0, 10);
   const isFiltered = selectedGenre !== 'All' || viewMode === 'grid';
-  const displayedCount = isFiltered ? results.length : initialTrending.length + initialPopular.length;
+  const displayedCount = isFiltered ? results.length : new Set([...initialTrending, ...initialPopular, ...initialLatest].map((m) => m.id)).size;
 
   return (
     <div>
@@ -176,15 +179,23 @@ export function MoviesExplorer({ heroMovie, initialTrending, initialPopular }: P
 
           {initialTrending.length > 0 && (
             <NetflixRow
-              title="Trending Movies"
+              title="Trending Recent Movies"
               icon={<Flame size={20} color="var(--accent-text)" />}
               items={toRowItems(initialTrending)}
             />
           )}
 
+          {initialLatest.length > 0 && (
+            <NetflixRow title="Latest Movies" items={toRowItems(initialLatest)} />
+          )}
+
+          {initialPopular.length > 0 && (
+            <NetflixRow title="Popular Movies" items={toRowItems(initialPopular)} />
+          )}
+
           {top10.length > 0 && (
             <NetflixRow
-              title="Top 10 Movies Today"
+              title="Top 10 Popular Movies"
               icon={<Trophy size={20} color="var(--status-rating)" />}
               items={toRowItems(top10)}
               isTop10

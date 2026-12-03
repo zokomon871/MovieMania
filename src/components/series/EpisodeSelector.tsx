@@ -102,7 +102,7 @@ export function EpisodeSelector({
       </div>
 
       {seasons.length > 0 && seasons.length <= 6 && (
-        <div className="season-pills-scroll" role="tablist" aria-label="Seasons">
+        <div className="season-pills-scroll" role="group" aria-label="Seasons">
           {seasons.map((s) => {
             const count = episodes.filter((e) => e.season === s).length;
             const isSelected = s === currentSeason;
@@ -110,8 +110,7 @@ export function EpisodeSelector({
               <button
                 key={s}
                 type="button"
-                role="tab"
-                aria-selected={isSelected}
+                aria-pressed={isSelected}
                 onClick={() => onSelectSeason(s)}
                 className={`season-pill-btn ${isSelected ? 'active' : ''}`}
               >

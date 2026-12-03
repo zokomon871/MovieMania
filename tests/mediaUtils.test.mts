@@ -21,6 +21,7 @@ describe('mediaUtils formatting and stream URLs', () => {
 
   it('resolves poster paths and fallbacks safely', () => {
     assert.equal(getImageUrl(null), FALLBACK_POSTER);
+    assert.equal(getImageUrl('/media/dune-part-two-poster.jpg'), '/media/dune-part-two-poster.jpg');
     assert.equal(getImageUrl('https://example.com/p.jpg'), 'https://example.com/p.jpg');
     assert.equal(getImageUrl('/abc.jpg', 'w500'), 'https://image.tmdb.org/t/p/w500/abc.jpg');
   });
