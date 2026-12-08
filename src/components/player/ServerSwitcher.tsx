@@ -11,6 +11,8 @@ export const VOD_SERVERS: Array<{ key: VODServer; name: string; badge: string; n
   { key: 'vidsrc', name: 'VidSrc', badge: 'HD', num: '#3' },
   { key: 'vidlink', name: 'VidLink', badge: '1080p', num: '#4' },
   { key: 'cinesrc', name: 'CineSrc', badge: 'Skip', num: '#5' },
+  { key: 'hdplay4u', name: 'HDPlay4u', badge: 'Multi', num: '#6' },
+  { key: 'vidout', name: 'VidOut', badge: 'Multi', num: '#7' },
 ];
 
 interface ServerSwitcherProps {

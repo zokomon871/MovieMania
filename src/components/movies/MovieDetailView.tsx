@@ -100,7 +100,7 @@ export function MovieDetailView({ movie, relatedMovies }: MovieDetailViewProps) 
       extraMetaPills={
         <span className="detail-meta-pill">
           <ShieldCheck size={13} aria-hidden="true" />
-          <span>5 Mirrors</span>
+          <span>7 Mirrors</span>
         </span>
       }
       playLabel={existingProgress ? 'Resume Movie' : 'Watch Now'}

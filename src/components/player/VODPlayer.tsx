@@ -51,7 +51,7 @@ export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps)
           key={activeUrl}
           src={activeUrl}
           title={`Playing ${title}`}
-          referrerPolicy="no-referrer"
+          referrerPolicy={activeServer === 'hdplay4u' ? 'origin' : 'no-referrer'}
           allowFullScreen
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
           onLoad={markServerLoaded}

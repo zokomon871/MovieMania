@@ -34,5 +34,14 @@ describe('mediaUtils formatting and stream URLs', () => {
 
     const seriesUrls = getSeriesStreamUrls('tt0903747', 2, 5, 1396);
     assert.match(seriesUrls.modiplay, /id=1396&s=2&e=5/);
+    assert.equal(seriesUrls.hdplay4u, 'https://hdplay4u.tv/series/tt0903747/s-02/ep-05?embed=1');
+    assert.equal(seriesUrls.vidout, 'https://vidout.pages.dev/tv/tt0903747/s2/e5');
+
+    const movieMulti = getMovieStreamUrls('tt15239678', 693134);
+    assert.equal(movieMulti.hdplay4u, 'https://hdplay4u.tv/watch/tt15239678?embed=1');
+    assert.equal(movieMulti.vidout, 'https://vidout.pages.dev/movie/tt15239678');
+
+    const numericOnly = getMovieStreamUrls(801688);
+    assert.equal(numericOnly.hdplay4u, 'https://hdplay4u.tv/watch/tmdb-801688?embed=1');
   });
 });

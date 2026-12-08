@@ -71,7 +71,7 @@ export function SeriesVODPlayer({
           key={activeUrl}
           src={activeUrl}
           title={`Playing ${title} Season ${season} Episode ${episode}`}
-          referrerPolicy="no-referrer"
+          referrerPolicy={activeServer === 'hdplay4u' ? 'origin' : 'no-referrer'}
           allowFullScreen
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
           onLoad={markServerLoaded}

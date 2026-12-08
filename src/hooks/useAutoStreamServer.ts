@@ -5,7 +5,15 @@ import { VODServer, getMovieStreamUrls, getSeriesStreamUrls } from '@/lib/mediaU
 
 export type ServerMode = 'auto' | VODServer;
 
-const SERVER_ORDER: VODServer[] = ['modiplay', 'iqsmart', 'vidsrc', 'vidlink', 'cinesrc'];
+const SERVER_ORDER: VODServer[] = [
+  'modiplay',
+  'iqsmart',
+  'vidsrc',
+  'vidlink',
+  'cinesrc',
+  'hdplay4u',
+  'vidout',
+];
 
 interface UseAutoStreamServerProps {
   type: 'movie' | 'series';
@@ -50,7 +58,9 @@ export function useAutoStreamServer({
         saved === 'vidlink' ||
         saved === 'cinesrc' ||
         saved === 'modiplay' ||
-        saved === 'iqsmart'
+        saved === 'iqsmart' ||
+        saved === 'hdplay4u' ||
+        saved === 'vidout'
       ) {
         setSelectedMode(saved as ServerMode);
         if (saved !== 'auto') {

@@ -6,7 +6,15 @@ import { loadWithMultiTierCache } from '@/lib/multiTierCache';
 
 export const dynamic = 'force-dynamic';
 
-const SERVERS: VODServer[] = ['modiplay', 'iqsmart', 'vidsrc', 'vidlink', 'cinesrc'];
+const SERVERS: VODServer[] = [
+  'modiplay',
+  'iqsmart',
+  'vidsrc',
+  'vidlink',
+  'cinesrc',
+  'hdplay4u',
+  'vidout',
+];
 
 export type ProbeStatusLabel = 'ok' | 'challenged' | 'offline';
 
