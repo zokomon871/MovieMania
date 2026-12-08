@@ -5,8 +5,8 @@
 .lp-root {
   --lp-guide-w: 340px;
   --lp-text: #ffffff;
-  --lp-dim: rgba(255, 255, 255, 0.74);
-  --lp-glass: rgba(15, 18, 26, 0.94);
+  --lp-dim: rgba(255, 255, 255, 0.78);
+  --lp-glass: var(--bg-glass-strong);
   position: fixed;
   inset: 0;
   z-index: var(--z-player);
@@ -93,7 +93,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 40px;
+  height: 44px;
+  min-width: 44px;
   padding: 0 14px 0 10px;
   flex-shrink: 0;
   border-radius: var(--radius-full);
@@ -834,7 +835,7 @@
   .lp-back span,
   .lp-fav span { display: none; }
   .lp-back,
-  .lp-fav { width: 40px; padding: 0; justify-content: center; }
+  .lp-fav { width: 44px; padding: 0; justify-content: center; }
   .lp-now-logo { width: 36px; height: 36px; padding: 4px; }
   .lp-now-title { font-size: 0.96rem; }
   .lp-now-meta { font-size: 0.72rem; }
@@ -843,7 +844,7 @@
     padding: 36px 8px calc(8px + env(safe-area-inset-bottom, 0px));
   }
   .lp-controls-group { gap: 2px; }
-  .lp-btn { min-width: 40px; height: 40px; padding: 0 5px; }
+  .lp-btn { min-width: 44px; height: 44px; padding: 0 6px; }
   .lp-btn-play { min-width: 44px; height: 44px; }
   .lp-range { display: none; }
   .lp-live { margin-left: 2px; padding: 0 9px; }

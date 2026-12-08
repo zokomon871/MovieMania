@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Globe, ChevronDown, Search, Check } from 'lucide-react';
 import { ICountry } from '@/lib/types';
+import { useRovingKeyboard } from '@/hooks/useRovingKeyboard';
 
 interface CountryDropdownProps {
   countries: ICountry[];
@@ -20,8 +21,14 @@ export function CountryDropdown({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const { handleKeyDown: handleListKeys } = useRovingKeyboard<HTMLDivElement>(
+    listRef,
+    '[role="option"]'
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,7 +85,7 @@ export function CountryDropdown({
       </button>
 
       {isOpen && (
-        <div className="country-dropdown-menu" role="listbox" aria-label="Select country">
+        <div className="country-dropdown-menu">
           <div className="country-search-wrap">
             <Search size={14} className="country-search-icon" aria-hidden="true" />
             <input
@@ -86,13 +93,25 @@ export function CountryDropdown({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
+                }
+              }}
               placeholder="Search countries..."
               aria-label="Search countries"
               className="country-search-input"
             />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div
+            ref={listRef}
+            role="listbox"
+            aria-label="Select country"
+            onKeyDown={handleListKeys}
+            style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}
+          >
             {filtered.map((c) => {
               const isSelected = c.code === selectedCountry;
               return (

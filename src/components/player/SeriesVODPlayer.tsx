@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { SkipForward, SkipBack } from 'lucide-react';
 import { VODServer } from '@/lib/mediaUtils';
 import { useAutoStreamServer } from '@/hooks/useAutoStreamServer';
@@ -33,6 +33,8 @@ export function SeriesVODPlayer({
   onProgress,
 }: Props) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [hasSkipData, setHasSkipData] = useState(false);
+
   const {
     selectedMode,
     activeServer,
@@ -69,6 +71,7 @@ export function SeriesVODPlayer({
           key={activeUrl}
           src={activeUrl}
           title={`Playing ${title} Season ${season} Episode ${episode}`}
+          referrerPolicy="no-referrer"
           allowFullScreen
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
           onLoad={markServerLoaded}
@@ -83,6 +86,7 @@ export function SeriesVODPlayer({
           iframeRef={iframeRef}
           hasNextEpisode={hasNextEpisode}
           onNextEpisode={onNextEpisode}
+          onAvailabilityChange={setHasSkipData}
         />
       </div>
 
@@ -90,6 +94,7 @@ export function SeriesVODPlayer({
         selectedMode={selectedMode}
         activeServer={activeServer as VODServer}
         switchMessage={switchMessage}
+        hasSkipData={hasSkipData}
         onSelectMode={handleSelectMode}
         onNextServer={handleNextServer}
       />

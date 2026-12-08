@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, Palette } from 'lucide-react';
+import { useRovingKeyboard } from '@/hooks/useRovingKeyboard';
 
 type Theme = 'crimson' | 'ocean' | 'violet' | 'emerald';
 
@@ -12,11 +13,30 @@ const THEMES: { id: Theme; label: string; color: string }[] = [
   { id: 'emerald', label: 'Emerald', color: '#10b981' },
 ];
 
-export function ThemePicker() {
+interface ThemePickerProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function ThemePicker({ open: controlledOpen, onOpenChange }: ThemePickerProps = {}) {
   const [theme, setTheme] = useState<Theme>('crimson');
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+
+  const setOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(open) : next;
+    if (onOpenChange) onOpenChange(resolved);
+    else setInternalOpen(resolved);
+  };
+
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const { handleKeyDown: handleMenuKeys } = useRovingKeyboard<HTMLDivElement>(
+    panelRef,
+    'button.theme-picker-option'
+  );
 
   useEffect(() => {
     const current = document.documentElement.dataset.theme;
@@ -25,6 +45,12 @@ export function ThemePicker() {
 
   useEffect(() => {
     if (!open) return;
+    requestAnimationFrame(() => {
+      const selected = panelRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      const first = panelRef.current?.querySelector<HTMLElement>('button.theme-picker-option');
+      (selected || first)?.focus();
+    });
+
     const closeOnOutside = (event: PointerEvent) => {
       if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -40,6 +66,7 @@ export function ThemePicker() {
       document.removeEventListener('pointerdown', closeOnOutside);
       document.removeEventListener('keydown', closeOnEscape);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const chooseTheme = (next: Theme) => {
@@ -47,7 +74,11 @@ export function ThemePicker() {
     setTheme(next);
     setOpen(false);
     buttonRef.current?.focus();
-    try { localStorage.setItem('moviemania_theme', next); } catch { /* Storage may be unavailable. */ }
+    try {
+      localStorage.setItem('moviemania_theme', next);
+    } catch {
+      /* Storage may be unavailable. */
+    }
   };
 
   return (
@@ -58,18 +89,28 @@ export function ThemePicker() {
         className="nav-icon-action theme-picker-trigger"
         aria-label="Change color theme"
         aria-expanded={open}
+        aria-haspopup="menu"
         aria-controls={open ? 'color-theme-options' : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         <Palette size={19} aria-hidden="true" />
       </button>
       {open && (
-        <div id="color-theme-options" className="theme-picker-panel" role="group" aria-label="Color theme options">
+        <div
+          id="color-theme-options"
+          ref={panelRef}
+          className="theme-picker-panel"
+          role="menu"
+          aria-label="Color theme options"
+          onKeyDown={handleMenuKeys}
+        >
           <p className="theme-picker-title">Color theme</p>
           {THEMES.map((item) => (
             <button
               key={item.id}
               type="button"
+              role="menuitemradio"
+              aria-checked={theme === item.id}
               className="theme-picker-option"
               aria-pressed={theme === item.id}
               onClick={() => chooseTheme(item.id)}

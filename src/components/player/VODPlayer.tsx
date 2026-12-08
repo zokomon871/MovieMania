@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { VODServer } from '@/lib/mediaUtils';
 import { useAutoStreamServer } from '@/hooks/useAutoStreamServer';
 import { ServerSwitcher } from './ServerSwitcher';
@@ -15,6 +15,8 @@ interface VODPlayerProps {
 
 export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [hasSkipData, setHasSkipData] = useState(false);
+
   const {
     selectedMode,
     activeServer,
@@ -49,6 +51,7 @@ export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps)
           key={activeUrl}
           src={activeUrl}
           title={`Playing ${title}`}
+          referrerPolicy="no-referrer"
           allowFullScreen
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
           onLoad={markServerLoaded}
@@ -59,6 +62,7 @@ export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps)
           imdbId={String(imdbId || '')}
           activeServer={activeServer}
           iframeRef={iframeRef}
+          onAvailabilityChange={setHasSkipData}
         />
       </div>
 
@@ -66,6 +70,7 @@ export function VODPlayer({ tmdbId, imdbId, title, onProgress }: VODPlayerProps)
         selectedMode={selectedMode}
         activeServer={activeServer as VODServer}
         switchMessage={switchMessage}
+        hasSkipData={hasSkipData}
         onSelectMode={handleSelectMode}
         onNextServer={handleNextServer}
       />

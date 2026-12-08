@@ -60,7 +60,7 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
   );
   const abortControllerRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const itemRefs = useRef<Array<HTMLElement | null>>([]);
+  const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
   const debouncedQuery = useDebounce(query, 180);
 
   useEffect(() => {
@@ -234,7 +234,6 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     return list;
   }, [movies, series, channels, filterType]);
 
-  // Keep keyboard-selected result visible in scroll viewport
   useEffect(() => {
     if (selectedIndex >= 0) {
       itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
@@ -254,6 +253,19 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     [onClose, onPlayChannel, router, saveRecentSearch]
   );
 
+  const activateResult = useCallback(
+    (target: FlatResult) => {
+      if (target.type === 'channel') {
+        handleSelectChannel(target.channel);
+      } else {
+        saveRecentSearch(target.title);
+        onClose();
+        router.push(target.href);
+      }
+    },
+    [handleSelectChannel, onClose, router, saveRecentSearch]
+  );
+
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' && flatResults.length > 0) {
       e.preventDefault();
@@ -264,14 +276,7 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     } else if (e.key === 'Enter') {
       if (selectedIndex >= 0 && selectedIndex < flatResults.length) {
         e.preventDefault();
-        const target = flatResults[selectedIndex];
-        if (target.type === 'channel') {
-          handleSelectChannel(target.channel);
-        } else {
-          saveRecentSearch(target.title);
-          onClose();
-          router.push(target.href);
-        }
+        activateResult(flatResults[selectedIndex]);
       } else if (query.trim()) {
         saveRecentSearch(query.trim());
       }
@@ -282,7 +287,6 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     const randomPick = SURPRISE_PICKS[Math.floor(Math.random() * SURPRISE_PICKS.length)];
     setFilterType('all');
     setQuery(randomPick);
-    saveRecentSearch(randomPick);
     inputRef.current?.focus();
   };
 
@@ -293,6 +297,8 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
     channel: channels.length,
   };
 
+  const showLiveResults = Boolean(query.trim() && !isLoading && flatResults.length > 0);
+
   return (
     <AccessibleModal isOpen={isOpen} onClose={onClose} ariaLabelledBy={dialogLabelId} alignTop>
       <div className="search-modal-window">
@@ -300,7 +306,7 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
           Search movies, TV shows, and live channels
         </h2>
 
-        {/* Search Input Bar */}
+        {/* Single Clear Pill + Single Close Button (No confusing dual X icons) */}
         <div className="search-bar-row">
           {isLoading ? (
             <Loader2
@@ -320,11 +326,12 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
             placeholder="Search movies, series, or live TV..."
+            aria-label="Search movies, series, or live TV"
             className="search-input-field"
             role="combobox"
-            aria-expanded={flatResults.length > 0}
+            aria-expanded={showLiveResults}
             aria-controls={listboxId}
-            aria-activedescendant={selectedIndex >= 0 ? `search-opt-${selectedIndex}` : undefined}
+            aria-activedescendant={showLiveResults && selectedIndex >= 0 ? `search-opt-${selectedIndex}` : undefined}
             aria-autocomplete="list"
           />
 
@@ -335,11 +342,10 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
                 setQuery('');
                 inputRef.current?.focus();
               }}
-              className="modal-close-btn"
-              style={{ width: '32px', height: '32px' }}
+              className="search-clear-pill"
               aria-label="Clear search query"
             >
-              <X size={15} aria-hidden="true" />
+              Clear
             </button>
           )}
 
@@ -347,9 +353,9 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
             type="button"
             onClick={onClose}
             className="modal-close-btn"
-            aria-label="Close search"
+            aria-label="Close search dialog"
           >
-            <X size={16} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -380,7 +386,14 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
           ))}
         </div>
 
-        {/* Surprise Me Card */}
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {query.trim()
+            ? isLoading
+              ? 'Searching catalog'
+              : `${flatResults.length} results available`
+            : ''}
+        </div>
+
         <div className="search-surprise-card">
           <span className="search-surprise-text">Not sure what to watch?</span>
           <button type="button" onClick={handleSurpriseMe} className="search-surprise-btn">
@@ -389,183 +402,180 @@ export function GlobalSearchModal({ isOpen, onClose, onPlayChannel }: Props) {
           </button>
         </div>
 
-        {/* Results Vertical List */}
-        <div className="search-results-list" id={listboxId} role="listbox" aria-label="Search results">
-          {isLoading && (
-            <div>
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="search-skeleton-row">
-                  <div className="search-skeleton-thumb skeleton" />
-                  <div className="search-skeleton-text skeleton" />
-                </div>
-              ))}
-            </div>
-          )}
+        {/* Strict WAI-ARIA Listbox when active query results exist; standard region when browsing defaults */}
+        {showLiveResults ? (
+          <div className="search-results-list" id={listboxId} role="listbox" aria-label="Search results">
+            {flatResults.map((item, idx) => {
+              const isFocused = selectedIndex === idx;
 
-          {!isLoading && query.trim() && flatResults.length > 0 && (
-            <>
-              {flatResults.map((item, idx) => {
-                const isFocused = selectedIndex === idx;
-
-                if (item.type === 'channel') {
-                  return (
-                    <button
-                      key={`c-${item.id}`}
-                      id={`search-opt-${idx}`}
-                      ref={(el) => {
-                        itemRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      role="option"
-                      aria-selected={isFocused}
-                      onClick={() => handleSelectChannel(item.channel)}
-                      className={`search-item-row ${isFocused ? 'keyboard-focused' : ''}`}
-                    >
-                      <div className="search-item-thumb is-channel">
-                        {item.logo ? (
-                          <img src={item.logo} alt="" />
-                        ) : (
-                          <Tv size={18} aria-hidden="true" />
-                        )}
-                      </div>
-                      <div className="search-item-info">
-                        <div className="search-item-title">{item.title}</div>
-                        <div className="search-item-meta">
-                          <span className="search-item-badge live">LIVE</span>
-                          <span>{item.channel.country || 'Global'}</span>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                }
-
-                const posterUrl = getImageUrl(item.poster);
+              if (item.type === 'channel') {
                 return (
-                  <Link
-                    key={`${item.type}-${item.id}`}
+                  <div
+                    key={`c-${item.id}`}
                     id={`search-opt-${idx}`}
                     ref={(el) => {
                       itemRefs.current[idx] = el;
                     }}
-                    href={item.href}
                     role="option"
+                    tabIndex={-1}
                     aria-selected={isFocused}
-                    onClick={() => {
-                      saveRecentSearch(item.title);
-                      onClose();
-                    }}
+                    onClick={() => activateResult(item)}
                     className={`search-item-row ${isFocused ? 'keyboard-focused' : ''}`}
                   >
-                    <div className="search-item-thumb">
-                      <img
-                        src={posterUrl}
-                        alt=""
-                        loading="lazy"
-                        onError={(e) => {
-                          if (e.currentTarget.src !== FALLBACK_POSTER) {
-                            e.currentTarget.src = FALLBACK_POSTER;
-                          }
-                        }}
-                      />
+                    <div className="search-item-thumb is-channel">
+                      {item.logo ? (
+                        <img src={item.logo} alt="" />
+                      ) : (
+                        <Tv size={18} aria-hidden="true" />
+                      )}
                     </div>
                     <div className="search-item-info">
                       <div className="search-item-title">{item.title}</div>
                       <div className="search-item-meta">
-                        <span className="search-item-badge">
-                          {item.type === 'movie' ? 'Movie' : 'Series'}
-                        </span>
-                        {item.year && <span>{item.year}</span>}
+                        <span className="search-item-badge live">LIVE</span>
+                        <span>{item.channel.country || 'Global'}</span>
                       </div>
                     </div>
-                  </Link>
-                );
-              })}
-            </>
-          )}
-
-          {!isLoading && query.trim() && flatResults.length === 0 && (
-            <div className="search-empty-message">
-              No titles or channels matched &ldquo;{query}&rdquo;
-            </div>
-          )}
-
-          {!isLoading && !query.trim() && (
-            <>
-              {recentSearches.length > 0 && (
-                <div style={{ marginBottom: '8px' }}>
-                  <div className="search-section-head">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <Clock size={13} aria-hidden="true" />
-                      Recent Searches
-                    </span>
-                    <button
-                      type="button"
-                      onClick={clearRecentSearches}
-                      className="search-clear-recent-btn"
-                    >
-                      Clear all
-                    </button>
                   </div>
-                  {recentSearches.map((term) => (
-                    <div key={term} className="search-item-wrap">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setQuery(term);
-                          saveRecentSearch(term);
-                          inputRef.current?.focus();
-                        }}
-                        className="search-item-row"
-                        style={{ paddingRight: '42px' }}
-                      >
-                        <Clock size={16} color="var(--text-muted)" aria-hidden="true" />
-                        <span className="search-item-title">{term}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeRecentSearch(term)}
-                        className="search-remove-recent"
-                        aria-label={`Remove "${term}" from recent searches`}
-                      >
-                        <X size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                );
+              }
 
-              <div>
-                <div className="search-section-head">
-                  <span>Popular Titles</span>
+              const posterUrl = getImageUrl(item.poster);
+              return (
+                <div
+                  key={`${item.type}-${item.id}`}
+                  id={`search-opt-${idx}`}
+                  ref={(el) => {
+                    itemRefs.current[idx] = el;
+                  }}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={isFocused}
+                  onClick={() => activateResult(item)}
+                  className={`search-item-row ${isFocused ? 'keyboard-focused' : ''}`}
+                >
+                  <div className="search-item-thumb">
+                    <img
+                      src={posterUrl}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== FALLBACK_POSTER) {
+                          e.currentTarget.src = FALLBACK_POSTER;
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="search-item-info">
+                    <div className="search-item-title">{item.title}</div>
+                    <div className="search-item-meta">
+                      <span className="search-item-badge">
+                        {item.type === 'movie' ? 'Movie' : 'Series'}
+                      </span>
+                      {item.year && <span>{item.year}</span>}
+                    </div>
+                  </div>
                 </div>
-                {DEFAULT_RECOMMENDATIONS.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={item.type === 'movie' ? `/movies/${item.id}` : `/series/${item.id}`}
-                    onClick={() => {
-                      saveRecentSearch(item.title);
-                      onClose();
-                    }}
-                    className="search-item-row"
-                  >
-                    <div className="search-item-thumb">
-                      <img src={item.poster} alt="" loading="lazy" />
-                    </div>
-                    <div className="search-item-info">
-                      <div className="search-item-title">{item.title}</div>
-                      <div className="search-item-meta">
-                        <span className="search-item-badge">
-                          {item.type === 'movie' ? 'Movie' : 'Series'}
-                        </span>
-                        <span>{item.year}</span>
-                      </div>
-                    </div>
-                  </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="search-results-list" id={listboxId}>
+            {isLoading && (
+              <div>
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="search-skeleton-row">
+                    <div className="search-skeleton-thumb skeleton" />
+                    <div className="search-skeleton-text skeleton" />
+                  </div>
                 ))}
               </div>
-            </>
-          )}
-        </div>
+            )}
+
+            {!isLoading && query.trim() && flatResults.length === 0 && (
+              <div className="search-empty-message">
+                No titles or channels matched &ldquo;{query}&rdquo;
+              </div>
+            )}
+
+            {!isLoading && !query.trim() && (
+              <>
+                {recentSearches.length > 0 && (
+                  <div style={{ marginBottom: '8px' }}>
+                    <div className="search-section-head">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Clock size={13} aria-hidden="true" />
+                        Recent Searches
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearRecentSearches}
+                        className="search-clear-recent-btn"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                    {recentSearches.map((term) => (
+                      <div key={term} className="search-item-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuery(term);
+                            saveRecentSearch(term);
+                            inputRef.current?.focus();
+                          }}
+                          className="search-item-row"
+                          style={{ paddingRight: '52px' }}
+                        >
+                          <Clock size={16} color="var(--text-muted)" aria-hidden="true" />
+                          <span className="search-item-title">{term}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeRecentSearch(term)}
+                          className="search-remove-recent"
+                          aria-label={`Remove "${term}" from recent searches`}
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div>
+                  <div className="search-section-head">
+                    <span>Popular Titles</span>
+                  </div>
+                  {DEFAULT_RECOMMENDATIONS.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.type === 'movie' ? `/movies/${item.id}` : `/series/${item.id}`}
+                      onClick={() => {
+                        saveRecentSearch(item.title);
+                        onClose();
+                      }}
+                      className="search-item-row"
+                    >
+                      <div className="search-item-thumb">
+                        <img src={item.poster} alt="" loading="lazy" />
+                      </div>
+                      <div className="search-item-info">
+                        <div className="search-item-title">{item.title}</div>
+                        <div className="search-item-meta">
+                          <span className="search-item-badge">
+                            {item.type === 'movie' ? 'Movie' : 'Series'}
+                          </span>
+                          <span>{item.year}</span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         <div className="search-footer-hints" aria-hidden="true">
           <span>↑↓ Navigate · ↵ Open</span>

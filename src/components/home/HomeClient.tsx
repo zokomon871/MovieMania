@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import Image from 'next/image';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Flame, Trophy, Layers, Tv, History } from 'lucide-react';
+import { Flame, Trophy, Layers, Tv, History, Film, Sparkles } from 'lucide-react';
 import {
   NetflixBillboard,
   BillboardItem,
@@ -33,12 +32,6 @@ interface HomeClientProps {
   initialChannelsData: IChannelListResponse;
 }
 
-const browseCollections = [
-  { href: '/movies', title: 'Movies', description: 'Stories made for the big screen', image: '/media/blade-runner-wide.jpg', number: '01' },
-  { href: '/series', title: 'TV shows', description: 'Your next great binge', image: '/media/breaking-bad-wide.jpg', number: '02' },
-  { href: '/anime', title: 'Anime', description: 'Worlds beyond imagination', image: '/media/spirited-away-wide.jpg', number: '03' },
-];
-
 export function HomeClient({
   trendingMovies,
   popularMovies,
@@ -51,11 +44,38 @@ export function HomeClient({
   countries,
   initialChannelsData,
 }: HomeClientProps) {
-  useCatalogRefresh();
+  const { hasUpdate, refreshNow, dismissUpdate } = useCatalogRefresh();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedCountry, setSelectedCountry] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+
+  // Hydrate initial live channel filter params from URL cleanly after mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cat = params.get('cat');
+    const cou = params.get('country');
+    const q = params.get('q');
+    const fav = params.get('fav');
+    if (cat) setSelectedCategory(cat);
+    if (cou) setSelectedCountry(cou.toUpperCase());
+    if (q) setSearchQuery(q);
+    if (fav === '1') setShowFavoritesOnly(true);
+  }, []);
+
+  // Keep live channel filters synced to shareable URL params without route reload
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const syncParam = (k: string, val: string | null) => {
+      if (val) url.searchParams.set(k, val);
+      else url.searchParams.delete(k);
+    };
+    syncParam('cat', selectedCategory !== 'all' ? selectedCategory : null);
+    syncParam('country', selectedCountry !== 'ALL' ? selectedCountry : null);
+    syncParam('q', searchQuery.trim() ? searchQuery.trim() : null);
+    syncParam('fav', showFavoritesOnly ? '1' : null);
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, [selectedCategory, selectedCountry, searchQuery, showFavoritesOnly]);
 
   const { favorites, toggleFavorite } = useFavorites();
   const { history, removeFromHistory } = useWatchHistory();
@@ -83,7 +103,6 @@ export function HomeClient({
     !searchQuery.trim() &&
     !showFavoritesOnly;
 
-  // Build dynamic spotlight slides from live trending catalog, keeping crisp fallback defaults
   const billboardSlides: BillboardItem[] = useMemo(() => {
     const slides: BillboardItem[] = [];
     const topMovie = latestMovies[0] || trendingMovies[0] || popularMovies[0];
@@ -158,17 +177,16 @@ export function HomeClient({
   }));
 
   const latestMovieItems: RowMediaItem[] = latestMovies.map((m) => ({
-    id: String(m.id), type: 'movie', title: m.title,
-    poster: m.poster_path, backdrop: m.backdrop_path,
-    rating: m.vote_average, year: String(m.release_date || '').substring(0, 4),
+    id: String(m.id),
+    type: 'movie',
+    title: m.title,
+    poster: m.poster_path,
+    backdrop: m.backdrop_path,
+    rating: m.vote_average,
+    year: String(m.release_date || '').substring(0, 4),
   }));
 
-  const popularMovieItems: RowMediaItem[] = popularMovies.map((m) => ({
-    id: String(m.id), type: 'movie', title: m.title,
-    poster: m.poster_path, backdrop: m.backdrop_path,
-    rating: m.vote_average, year: String(m.release_date || '').substring(0, 4),
-  }));
-
+  // Consolidated single Top 10 Popular list (eliminates duplicate Popular + Top 10 back-to-back rows)
   const top10Movies: RowMediaItem[] = popularMovies.slice(0, 10).map((m) => ({
     id: String(m.id),
     type: 'movie',
@@ -179,7 +197,7 @@ export function HomeClient({
     year: String(m.release_date || '').substring(0, 4),
   }));
 
-  const seriesRowItems: RowMediaItem[] = popularSeries.map((s) => ({
+  const trendingSeriesItems: RowMediaItem[] = trendingSeries.map((s) => ({
     id: String(s.id),
     type: 'series',
     title: s.title,
@@ -189,16 +207,14 @@ export function HomeClient({
     year: String(s.year || '').substring(0, 4),
   }));
 
-  const trendingSeriesItems: RowMediaItem[] = trendingSeries.map((s) => ({
-    id: String(s.id), type: 'series', title: s.title,
-    poster: s.poster, backdrop: s.backdrop,
-    rating: s.rating, year: String(s.year || '').substring(0, 4),
-  }));
-
   const latestSeriesItems: RowMediaItem[] = latestSeries.map((s) => ({
-    id: String(s.id), type: 'series', title: s.title,
-    poster: s.poster, backdrop: s.backdrop,
-    rating: s.rating, year: String(s.year || '').substring(0, 4),
+    id: String(s.id),
+    type: 'series',
+    title: s.title,
+    poster: s.poster,
+    backdrop: s.backdrop,
+    rating: s.rating,
+    year: String(s.year || '').substring(0, 4),
   }));
 
   const top10Series: RowMediaItem[] = popularSeries.slice(0, 10).map((s) => ({
@@ -233,6 +249,25 @@ export function HomeClient({
       <div className="container home-directory">
         {isDefaultView && page === 1 && (
           <>
+            <nav className="quick-jump-strip" aria-label="Quick category links">
+              <Link href="/movies" className="quick-jump-chip">
+                <Film size={16} aria-hidden="true" />
+                <span>Movies</span>
+              </Link>
+              <Link href="/series" className="quick-jump-chip">
+                <Layers size={16} aria-hidden="true" />
+                <span>TV Shows</span>
+              </Link>
+              <Link href="/anime" className="quick-jump-chip">
+                <Sparkles size={16} aria-hidden="true" />
+                <span>Anime</span>
+              </Link>
+              <Link href="#live-directory" className="quick-jump-chip quick-jump-chip--live">
+                <Tv size={16} aria-hidden="true" />
+                <span>Live TV Directory</span>
+              </Link>
+            </nav>
+
             {continueWatchingItems.length > 0 && (
               <NetflixRow
                 title="Continue Watching"
@@ -256,32 +291,6 @@ export function HomeClient({
               <NetflixRow title="Latest Movies" items={latestMovieItems} viewAllHref="/movies" />
             )}
 
-            <section className="browse-collections" aria-labelledby="browse-heading">
-              <div className="collection-heading">
-                <div>
-                  <p className="section-kicker">The good stuff starts here</p>
-                  <h2 id="browse-heading" className="collection-title">What are you in the mood for?</h2>
-                </div>
-                <p>Pick a world. We&apos;ll bring the stories.</p>
-              </div>
-              <div className="collection-grid">
-                {browseCollections.map((collection) => (
-                  <Link key={collection.href} href={collection.href} className="collection-link">
-                    <Image src={collection.image} fill alt="" sizes="(max-width: 600px) 92vw, (min-width: 1440px) 440px, 32vw" />
-                    <span className="collection-number" aria-hidden="true">{collection.number}</span>
-                    <span className="collection-content">
-                      <span className="collection-name">{collection.title}<ArrowUpRight size={22} aria-hidden="true" /></span>
-                      <span className="collection-description">{collection.description}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-
-            {popularMovieItems.length > 0 && (
-              <NetflixRow title="Popular Movies" items={popularMovieItems} viewAllHref="/movies" />
-            )}
-
             {top10Movies.length > 0 && (
               <NetflixRow
                 title="Top 10 Popular Movies"
@@ -293,20 +302,16 @@ export function HomeClient({
             )}
 
             {trendingSeriesItems.length > 0 && (
-              <NetflixRow title="Trending Recent TV Shows" items={trendingSeriesItems} viewAllHref="/series" />
+              <NetflixRow
+                title="Trending Recent TV Shows"
+                icon={<Layers size={20} color="var(--accent-text)" />}
+                items={trendingSeriesItems}
+                viewAllHref="/series"
+              />
             )}
 
             {latestSeriesItems.length > 0 && (
               <NetflixRow title="Latest TV Shows" items={latestSeriesItems} viewAllHref="/series" />
-            )}
-
-            {seriesRowItems.length > 0 && (
-              <NetflixRow
-                title="Popular TV Shows"
-                icon={<Layers size={20} color="var(--accent-text)" />}
-                items={seriesRowItems}
-                viewAllHref="/series"
-              />
             )}
 
             {top10Series.length > 0 && (
@@ -376,6 +381,26 @@ export function HomeClient({
           />
         </section>
       </div>
+
+      {hasUpdate && (
+        <div className="catalog-update-toast" role="status" aria-live="polite">
+          <span>New catalog updates ready</span>
+          <div style={{ display: 'inline-flex', gap: '6px' }}>
+            <button type="button" onClick={refreshNow} className="catalog-update-btn">
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={dismissUpdate}
+              aria-label="Dismiss catalog update notice"
+              className="modal-close-btn"
+              style={{ width: '36px', height: '36px' }}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

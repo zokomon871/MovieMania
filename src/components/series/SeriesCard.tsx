@@ -4,7 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { Star, Play, Layers, Plus, Check } from 'lucide-react';
 import { ISeries } from '@/lib/types';
-import { getImageUrl, formatRating, FALLBACK_POSTER } from '@/lib/mediaUtils';
+import { getImageUrl, formatRating } from '@/lib/mediaUtils';
+import { SafeMediaImage } from '@/components/common/SafeMediaImage';
 import { useFavorites } from '@/hooks/useFavorites';
 
 interface SeriesCardProps {
@@ -35,15 +36,11 @@ export function SeriesCard({ series, rank, onSelect }: SeriesCardProps) {
         className="netflix-card-link"
       >
         <div className="netflix-card-poster">
-          <img
+          <SafeMediaImage
             src={poster}
             alt={series.title}
-            loading="lazy"
-            onError={(e) => {
-              if (e.currentTarget.src !== FALLBACK_POSTER) {
-                e.currentTarget.src = FALLBACK_POSTER;
-              }
-            }}
+            fill
+            sizes="(max-width: 500px) 46vw, (max-width: 768px) 160px, 190px"
           />
 
           <div className="netflix-card-badge">
@@ -103,5 +100,3 @@ export function SeriesCard({ series, rank, onSelect }: SeriesCardProps) {
     </article>
   );
 }
-
-export default SeriesCard;

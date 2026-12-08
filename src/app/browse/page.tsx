@@ -1,5 +1,5 @@
-import HomePage from '../page';
+import { permanentRedirect } from 'next/navigation';
 
-export const dynamic = 'force-dynamic';
-
-export default HomePage;
+export default function BrowseRedirectPage() {
+  permanentRedirect('/');
+}

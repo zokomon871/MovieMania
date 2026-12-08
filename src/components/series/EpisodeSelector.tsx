@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Play, Search, LayoutGrid, List } from 'lucide-react';
 import { IEpisode } from '@/lib/types';
-import { getImageUrl, FALLBACK_POSTER } from '@/lib/mediaUtils';
+import { getImageUrl } from '@/lib/mediaUtils';
+import { SafeMediaImage } from '@/components/common/SafeMediaImage';
+import { useRovingKeyboard } from '@/hooks/useRovingKeyboard';
 
 interface Props {
   episodes: IEpisode[];
@@ -22,6 +24,12 @@ export function EpisodeSelector({
 }: Props) {
   const [epSearch, setEpSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const seasonTabsRef = useRef<HTMLDivElement>(null);
+
+  const { handleKeyDown: handleSeasonTabKeys } = useRovingKeyboard<HTMLDivElement>(
+    seasonTabsRef,
+    '[role="tab"]'
+  );
 
   const seasons = useMemo(
     () => Array.from(new Set(episodes.map((e) => e.season))).sort((a, b) => a - b),
@@ -63,7 +71,7 @@ export function EpisodeSelector({
           {seasons.length > 6 && (
             <select
               className="episodes-select"
-              aria-label="Select season"
+              aria-label="Quick jump season"
               value={currentSeason}
               onChange={(e) => onSelectSeason(parseInt(e.target.value, 10))}
             >
@@ -101,8 +109,15 @@ export function EpisodeSelector({
         </div>
       </div>
 
-      {seasons.length > 0 && seasons.length <= 6 && (
-        <div className="season-pills-scroll" role="group" aria-label="Seasons">
+      {/* Consistent season pills across all shows (quick select still available above for long 7+ season series) */}
+      {seasons.length > 0 && (
+        <div
+          ref={seasonTabsRef}
+          className="season-pills-scroll"
+          role="tablist"
+          aria-label="Seasons"
+          onKeyDown={handleSeasonTabKeys}
+        >
           {seasons.map((s) => {
             const count = episodes.filter((e) => e.season === s).length;
             const isSelected = s === currentSeason;
@@ -110,7 +125,8 @@ export function EpisodeSelector({
               <button
                 key={s}
                 type="button"
-                aria-pressed={isSelected}
+                role="tab"
+                aria-selected={isSelected}
                 onClick={() => onSelectSeason(s)}
                 className={`season-pill-btn ${isSelected ? 'active' : ''}`}
               >
@@ -130,6 +146,7 @@ export function EpisodeSelector({
           {activeEpisodes.map((ep) => {
             const isCurrent = ep.season === currentSeason && ep.episode === currentEpisode;
             const thumbnail = getImageUrl(ep.thumbnail || null);
+            const epTitle = ep.title || `Episode ${ep.episode}`;
 
             return (
               <button
@@ -138,19 +155,19 @@ export function EpisodeSelector({
                 onClick={() => onSelectEpisode(ep.season, ep.episode)}
                 className={`ep-card ${isCurrent ? 'is-playing' : ''}`}
                 aria-current={isCurrent ? 'true' : undefined}
+                aria-label={`Season ${ep.season} Episode ${ep.episode}: ${epTitle}${
+                  isCurrent ? ' (Currently playing)' : ''
+                }`}
               >
                 <div className="ep-thumb-box">
-                  <img
+                  <SafeMediaImage
                     src={thumbnail}
                     alt=""
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = FALLBACK_POSTER;
-                    }}
+                    fill
+                    sizes="(max-width: 560px) 122px, 260px"
                   />
 
-                  <span className="ep-badge-num">
+                  <span className="ep-badge-num" aria-hidden="true">
                     {isCurrent ? 'PLAYING' : `E${ep.episode}`}
                   </span>
 
@@ -162,8 +179,8 @@ export function EpisodeSelector({
                 </div>
 
                 <div className="ep-body">
-                  <div className="ep-name" title={ep.title || `Episode ${ep.episode}`}>
-                    {ep.episode}. {ep.title || `Episode ${ep.episode}`}
+                  <div className="ep-name" title={epTitle}>
+                    {ep.episode}. {epTitle}
                   </div>
                   <p className="ep-desc">
                     {ep.overview || 'Stream episode in HD.'}

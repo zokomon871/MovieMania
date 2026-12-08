@@ -4,7 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { Star, Play, Plus, Check } from 'lucide-react';
 import { ITMDBMovie } from '@/lib/types';
-import { getImageUrl, formatRating, formatYear, FALLBACK_POSTER } from '@/lib/mediaUtils';
+import { getImageUrl, formatRating, formatYear } from '@/lib/mediaUtils';
+import { SafeMediaImage } from '@/components/common/SafeMediaImage';
 import { useFavorites } from '@/hooks/useFavorites';
 
 interface MovieCardProps {
@@ -36,15 +37,11 @@ export function MovieCard({ movie, rank, onSelect }: MovieCardProps) {
         className="netflix-card-link"
       >
         <div className="netflix-card-poster">
-          <img
+          <SafeMediaImage
             src={poster}
             alt={movie.title}
-            loading="lazy"
-            onError={(e) => {
-              if (e.currentTarget.src !== FALLBACK_POSTER) {
-                e.currentTarget.src = FALLBACK_POSTER;
-              }
-            }}
+            fill
+            sizes="(max-width: 500px) 46vw, (max-width: 768px) 160px, 190px"
           />
 
           <div className="netflix-card-badge">
@@ -97,5 +94,3 @@ export function MovieCard({ movie, rank, onSelect }: MovieCardProps) {
     </article>
   );
 }
-
-export default MovieCard;

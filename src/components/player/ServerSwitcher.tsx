@@ -10,13 +10,14 @@ export const VOD_SERVERS: Array<{ key: VODServer; name: string; badge: string; n
   { key: 'iqsmart', name: 'AutoEmbed', badge: '1080p', num: '#2' },
   { key: 'vidsrc', name: 'VidSrc', badge: 'HD', num: '#3' },
   { key: 'vidlink', name: 'VidLink', badge: '1080p', num: '#4' },
-  { key: 'cinesrc', name: 'CineSrc', badge: 'HD', num: '#5' },
+  { key: 'cinesrc', name: 'CineSrc', badge: 'Skip', num: '#5' },
 ];
 
 interface ServerSwitcherProps {
   selectedMode: ServerMode;
   activeServer: VODServer;
   switchMessage: string | null;
+  hasSkipData?: boolean;
   onSelectMode: (mode: ServerMode) => void;
   onNextServer: () => void;
 }
@@ -25,9 +26,12 @@ export function ServerSwitcher({
   selectedMode,
   activeServer,
   switchMessage,
+  hasSkipData = false,
   onSelectMode,
   onNextServer,
 }: ServerSwitcherProps) {
+  const activeServerName = VOD_SERVERS.find((s) => s.key === activeServer)?.name || activeServer;
+
   return (
     <div className="server-switcher-box">
       <div className="server-strip-heading">
@@ -35,7 +39,9 @@ export function ServerSwitcher({
           <span>Stream Server</span>
           <span className="server-auto-badge">
             <ShieldCheck size={14} aria-hidden="true" />
-            <span>Auto-healing active</span>
+            <span>
+              {selectedMode === 'auto' ? `Auto via ${activeServerName}` : `Pinned: ${activeServerName}`}
+            </span>
           </span>
         </div>
 
@@ -70,15 +76,18 @@ export function ServerSwitcher({
         </button>
 
         {VOD_SERVERS.map((srv) => {
-          const isCurrent =
-            selectedMode === srv.key || (selectedMode === 'auto' && activeServer === srv.key);
+          const isExplicitSelection = selectedMode === srv.key;
+          const isAutoRouted = selectedMode === 'auto' && activeServer === srv.key;
           return (
             <button
               key={srv.key}
               type="button"
               onClick={() => onSelectMode(srv.key)}
-              className={`server-chip ${isCurrent ? 'active' : ''}`}
-              aria-pressed={isCurrent}
+              className={`server-chip ${isExplicitSelection ? 'active' : ''} ${
+                isAutoRouted ? 'is-routed' : ''
+              }`}
+              aria-pressed={isExplicitSelection}
+              aria-label={`${srv.name} (${srv.badge})${isAutoRouted ? ' — currently auto-selected' : ''}`}
             >
               <span className="server-dot" aria-hidden="true" />
               <span className="server-num">{srv.num}</span>
@@ -88,7 +97,19 @@ export function ServerSwitcher({
           );
         })}
       </div>
-      <p className="server-skip-hint">For Skip Intro and Skip Credits, choose CineSrc. Buttons appear when timing data is available.</p>
+
+      <p className="server-skip-hint">
+        For automatic <strong>Skip Intro</strong> &amp; <strong>Skip Credits</strong>, choose{' '}
+        <strong>CineSrc (#5)</strong>.
+        {hasSkipData && (
+          <span className="vod-skip-toolbar-credit" style={{ marginLeft: '8px' }}>
+            Timings by{' '}
+            <a href="https://introdb.app" target="_blank" rel="noreferrer">
+              IntroDB
+            </a>
+          </span>
+        )}
+      </p>
     </div>
   );
 }

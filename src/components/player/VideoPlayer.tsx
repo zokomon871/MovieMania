@@ -10,6 +10,7 @@ import { PlayerCenterOverlay } from './PlayerCenterOverlay';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { ObjectFit, FIT_LABEL, FIT_ORDER } from './SettingsMenu';
 import { enterFullscreenLandscape, exitFullscreenPortrait, isCurrentlyFullscreen } from '@/lib/fullscreenHelper';
+import { acquireBodyScrollLock } from '@/lib/scrollLock';
 
 interface VideoPlayerProps {
   channel: IChannel | null;
@@ -77,14 +78,37 @@ function LivePlayer({
   useEffect(() => writePrefs({ volume, muted: isMuted }), [volume, isMuted]);
   useEffect(() => writePrefs({ guide: guideOpen }), [guideOpen]);
 
-  // Lock page scroll while the player owns the screen, and restore focus on close.
+  // Lock page scroll and keep keyboard focus contained inside the dialog.
   useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
+    const releaseScroll = acquireBodyScrollLock();
     const prevFocus = document.activeElement as HTMLElement | null;
-    document.body.style.overflow = 'hidden';
     rootRef.current?.focus();
+
+    const trapFocus = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !rootRef.current) return;
+      const focusables = Array.from(
+        rootRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => window.getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !rootRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !rootRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', trapFocus);
+
     return () => {
-      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', trapFocus);
+      releaseScroll();
       prevFocus?.focus?.();
     };
   }, []);

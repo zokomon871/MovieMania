@@ -5,7 +5,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 6, 10, 0.82);
+  background: var(--bg-scrim-strong);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   z-index: var(--z-modal);
@@ -51,8 +51,8 @@
 }
 
 .modal-close-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid var(--border);
@@ -64,12 +64,6 @@
   position: relative;
   flex-shrink: 0;
   transition: all var(--duration-fast) var(--ease);
-}
-
-.modal-close-btn::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
 }
 
 .modal-close-btn:hover {
@@ -109,7 +103,7 @@
 .search-modal-window {
   width: 100%;
   max-width: 620px;
-  background: #12151f;
+  background: var(--bg-modal);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-xl);
@@ -118,6 +112,24 @@
   padding: 16px 18px 14px;
   gap: 12px;
   animation: scaleUp 0.18s var(--ease);
+}
+
+.search-clear-pill {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.search-clear-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
 .search-bar-row {
@@ -158,14 +170,14 @@
 }
 
 .search-filter-tab {
-  min-height: 34px;
-  padding: 5px 12px;
+  min-height: 44px;
+  padding: 6px 14px;
   border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -198,7 +210,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 16px;
   border: none;
   border-radius: var(--radius-full);
@@ -355,9 +367,9 @@
 
 .search-remove-recent {
   position: absolute;
-  right: 8px;
-  width: 30px;
-  height: 30px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 50%;
   background: transparent;

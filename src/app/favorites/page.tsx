@@ -6,7 +6,8 @@ import { Star, Play, Trash2, Film, Tv, Layers } from 'lucide-react';
 import { useFavorites, IFavoriteItem } from '@/hooks/useFavorites';
 import { useGlobalPlayer } from '@/context/PlayerContext';
 import { IChannel } from '@/lib/types';
-import { getImageUrl, formatRating, FALLBACK_POSTER } from '@/lib/mediaUtils';
+import { getImageUrl, formatRating } from '@/lib/mediaUtils';
+import { SafeMediaImage } from '@/components/common/SafeMediaImage';
 
 export default function FavoritesPage() {
   const { favoriteItems, toggleFavorite, isLoaded } = useFavorites();
@@ -218,15 +219,11 @@ export default function FavoritesPage() {
                     className="netflix-card-link"
                   >
                     <div className="netflix-card-poster">
-                      <img
+                      <SafeMediaImage
                         src={poster}
                         alt={item.title}
-                        loading="lazy"
-                        onError={(e) => {
-                          if (e.currentTarget.src !== FALLBACK_POSTER) {
-                            e.currentTarget.src = FALLBACK_POSTER;
-                          }
-                        }}
+                        fill
+                        sizes="(max-width: 500px) 46vw, (max-width: 768px) 160px, 190px"
                       />
 
                       <div className={`netflix-card-badge ${isChannel ? 'live' : ''}`}>

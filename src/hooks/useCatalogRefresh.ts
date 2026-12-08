@@ -1,26 +1,54 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-const REFRESH_MS = 3 * 60 * 1000;
+const STALE_AFTER_MS = 15 * 60 * 1000;
 
-export function useCatalogRefresh(): void {
+export function useCatalogRefresh() {
   const router = useRouter();
+  const [hasUpdate, setHasUpdate] = useState(false);
+  const lastKnownTotalRef = useRef<number | null>(null);
+  const lastCheckRef = useRef<number>(Date.now());
 
   useEffect(() => {
-    let lastRefresh = Date.now();
-    const refreshIfDue = () => {
-      if (document.hidden || Date.now() - lastRefresh < REFRESH_MS) return;
-      lastRefresh = Date.now();
-      router.refresh();
+    const checkCatalogDelta = async () => {
+      if (document.hidden) return;
+      if (Date.now() - lastCheckRef.current < STALE_AFTER_MS) return;
+      lastCheckRef.current = Date.now();
+
+      try {
+        const res = await fetch('/api/stats', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const total = Number(data?.total ?? 0);
+        if (lastKnownTotalRef.current === null) {
+          lastKnownTotalRef.current = total;
+          return;
+        }
+        if (total > 0 && total !== lastKnownTotalRef.current) {
+          lastKnownTotalRef.current = total;
+          setHasUpdate(true);
+        }
+      } catch {
+        // Ignore transient offline checks cleanly
+      }
     };
 
-    const timer = window.setInterval(refreshIfDue, REFRESH_MS);
-    document.addEventListener('visibilitychange', refreshIfDue);
+    document.addEventListener('visibilitychange', checkCatalogDelta);
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refreshIfDue);
+      document.removeEventListener('visibilitychange', checkCatalogDelta);
     };
+  }, []);
+
+  const refreshNow = useCallback(() => {
+    setHasUpdate(false);
+    router.refresh();
   }, [router]);
+
+  const dismissUpdate = useCallback(() => {
+    setHasUpdate(false);
+  }, []);
+
+  return { hasUpdate, refreshNow, dismissUpdate };
 }

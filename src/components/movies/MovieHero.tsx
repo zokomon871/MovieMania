@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Play, Star, Calendar, Info } from 'lucide-react';
 import { ITMDBMovie, ISeries } from '@/lib/types';
 import { getImageUrl, formatRating, formatYear } from '@/lib/mediaUtils';
+import { SafeMediaImage } from '@/components/common/SafeMediaImage';
 
 interface MovieHeroProps {
   movie?: ITMDBMovie;
@@ -26,11 +27,15 @@ export function MovieHero({ movie, series, badgeText }: MovieHeroProps) {
   const rawDate = movie ? movie.release_date : series?.year;
 
   return (
-    <section
-      className="explorer-hero"
-      style={{ backgroundImage: `url(${backdropUrl})` }}
-      aria-label={`Featured: ${item.title}`}
-    >
+    <section className="explorer-hero" aria-label={`Featured: ${item.title}`}>
+      <SafeMediaImage
+        src={backdropUrl}
+        alt=""
+        fill
+        priority
+        sizes="(min-width: 1440px) 1328px, 100vw"
+        className="explorer-hero-bg"
+      />
       <div className="explorer-hero-scrim" aria-hidden="true" />
       <div className="explorer-hero-content">
         <div className="explorer-hero-badge">

@@ -26,6 +26,7 @@ export function useAutoStreamServer({
 }: UseAutoStreamServerProps) {
   const [selectedMode, setSelectedMode] = useState<ServerMode>('auto');
   const [activeServer, setActiveServer] = useState<VODServer>('modiplay');
+  const [resolvedUrls, setResolvedUrls] = useState<Record<VODServer, string> | null>(null);
   const [failedServers, setFailedServers] = useState<Set<VODServer>>(new Set());
   const [isSwitching, setIsSwitching] = useState(false);
   const [switchMessage, setSwitchMessage] = useState<string | null>(null);
@@ -34,10 +35,11 @@ export function useAutoStreamServer({
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
 
-  const streamUrls: Record<VODServer, string> =
+  const fallbackUrls: Record<VODServer, string> =
     type === 'series'
       ? getSeriesStreamUrls(String(id), season, episode, tmdbId)
       : getMovieStreamUrls(id, tmdbId);
+  const streamUrls = resolvedUrls ?? fallbackUrls;
 
   useEffect(() => {
     try {
@@ -60,43 +62,46 @@ export function useAutoStreamServer({
     }
   }, []);
 
+  // Resolve authoritative URLs & fastest server probe cleanly via server endpoint
   useEffect(() => {
     if (!id) return;
     let isCancelled = false;
 
     setFailedServers(new Set());
     setIsVerifiedPlaying(false);
+    setResolvedUrls(null);
 
-    if (selectedMode === 'auto') {
-      const controller = new AbortController();
-      const queryParams = new URLSearchParams({
-        id: String(id),
-        type,
-        ...(tmdbId ? { tmdbId: String(tmdbId) } : {}),
-        ...(type === 'series' ? { season: String(season), episode: String(episode) } : {}),
+    const controller = new AbortController();
+    const queryParams = new URLSearchParams({
+      id: String(id),
+      type,
+      ...(tmdbId ? { tmdbId: String(tmdbId) } : {}),
+      ...(type === 'series' ? { season: String(season), episode: String(episode) } : {}),
+    });
+
+    fetch(`/api/stream/check?${queryParams.toString()}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isCancelled || !data) return;
+        if (data.urls) {
+          setResolvedUrls(data.urls as Record<VODServer, string>);
+        }
+        if (selectedMode === 'auto' && data.bestServer && data.bestServer !== activeServer) {
+          setSwitchMessage(`Auto-selected fastest server: ${String(data.bestServer).toUpperCase()}`);
+          setActiveServer(data.bestServer);
+          setTimeout(() => setSwitchMessage(null), 3200);
+        }
+      })
+      .catch(() => {
+        // fallback gracefully to public client embed URLs
       });
 
-      fetch(`/api/stream/check?${queryParams.toString()}`, {
-        signal: controller.signal,
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (isCancelled || !data) return;
-          if (data.bestServer && data.bestServer !== activeServer) {
-            setSwitchMessage(`Auto-selected fastest server: ${String(data.bestServer).toUpperCase()}`);
-            setActiveServer(data.bestServer);
-            setTimeout(() => setSwitchMessage(null), 3200);
-          }
-        })
-        .catch(() => {
-          // fallback gracefully
-        });
-
-      return () => {
-        isCancelled = true;
-        controller.abort();
-      };
-    }
+    return () => {
+      isCancelled = true;
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, type, season, episode, tmdbId, selectedMode]);
 

@@ -29,8 +29,8 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, rgba(7, 8, 12, .91), rgba(7, 8, 12, .64) 36%, transparent 75%),
-    linear-gradient(0deg, rgba(7, 8, 12, .83), transparent 66%);
+    linear-gradient(90deg, var(--bg-scrim-strong), var(--bg-scrim-mid) 40%, transparent 76%),
+    linear-gradient(0deg, var(--bg-scrim-strong), transparent 66%);
 }
 
 .spotlight-inner { width: min(100%, 660px); }
@@ -115,22 +115,26 @@
   justify-content: center;
   gap: 8px;
   min-height: 46px;
-  padding: 9px 18px;
+  padding: 9px 20px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   font-size: .94rem;
   font-weight: 700;
   text-decoration: none;
   color: #fff;
   cursor: pointer;
-  transition: background var(--duration-fast), border-color var(--duration-fast);
+  transition: background var(--duration-fast), border-color var(--duration-fast), transform var(--duration-fast);
 }
 
-.btn-spotlight-play { background: var(--accent-solid); }
-.btn-spotlight-play:hover { background: var(--accent-hover); }
+.btn-spotlight-play {
+  background: var(--accent-solid);
+  box-shadow: 0 8px 24px var(--accent-shadow);
+}
+.btn-spotlight-play:hover { background: var(--accent-hover); transform: translateY(-1px); }
 .btn-spotlight-secondary, .spotlight-trailer-btn {
-  background: rgba(16, 18, 24, .78);
-  border-color: rgba(255, 255, 255, .36);
+  background: var(--bg-glass);
+  backdrop-filter: blur(10px);
+  border-color: rgba(255, 255, 255, .3);
 }
 .btn-spotlight-secondary:hover, .spotlight-trailer-btn:hover {
   background: var(--bg-surface-hover);
@@ -157,9 +161,14 @@
 }
 
 .spotlight-circle-btn {
-  background: rgba(12, 14, 20, .7);
+  background: var(--bg-badge-glass);
   border: 1px solid rgba(255, 255, 255, .4);
   transition: background var(--duration-fast), border-color var(--duration-fast);
+}
+.spotlight-circle-btn[aria-pressed='true'] {
+  background: var(--accent-muted);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
 }
 .spotlight-circle-btn:hover { background: var(--bg-surface); border-color: #fff; }
 .spotlight-dots { gap: 0; }
@@ -179,13 +188,44 @@
 .modal-card.trailer-dialog { width: min(100%, 880px); }
 .trailer-dialog iframe { display: block; width: 100%; aspect-ratio: 16/9; border: 0; background: #000; }
 
-.browse-collections { margin: 8px 0 46px; }
-.collection-heading {
+/* Compact Quick-Jump Strip (replaces redundant heavy image banners) */
+.quick-jump-strip {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 18px;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 32px;
+  padding: 4px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.quick-jump-strip::-webkit-scrollbar { display: none; }
+.quick-jump-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+.quick-jump-chip:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-hover);
+  color: #ffffff;
+}
+.quick-jump-chip--live {
+  background: var(--accent-muted);
+  border-color: var(--border-active);
+  color: #ffffff;
 }
 .section-kicker {
   margin-bottom: 6px;
@@ -290,7 +330,7 @@
   }
   .spotlight-art { object-position: 65% center; }
   .spotlight-vignette {
-    background: linear-gradient(0deg, rgba(7,8,12,.98) 0%, rgba(7,8,12,.85) 40%, rgba(7,8,12,.48) 66%, transparent 94%);
+    background: linear-gradient(0deg, var(--bg-scrim-strong) 0%, var(--bg-scrim-mid) 44%, var(--bg-scrim-soft) 72%, transparent 94%);
   }
   .spotlight-controls { margin-top: 14px; }
   .spotlight-actions { margin-top: 16px; }
@@ -343,8 +383,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
-  padding: 4px 8px;
+  min-height: 44px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   transition: color var(--duration-fast) var(--ease);
   white-space: nowrap;
@@ -383,7 +423,7 @@
   bottom: 16px;
   z-index: var(--z-card-actions);
   width: 44px;
-  background: rgba(9, 10, 15, 0.8);
+  background: var(--bg-badge-glass);
   backdrop-filter: blur(8px);
   color: #ffffff;
   border: 1px solid var(--border);
@@ -507,7 +547,7 @@
   position: absolute;
   top: 8px;
   left: 8px;
-  background: rgba(9, 10, 15, 0.82);
+  background: var(--bg-badge-glass);
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #ffffff;
@@ -540,7 +580,7 @@
   position: absolute;
   bottom: 8px;
   left: 8px;
-  background: rgba(9, 10, 15, 0.86);
+  background: var(--bg-badge-glass);
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.12);
   padding: 3px 8px;
@@ -557,7 +597,7 @@
 .movie-card-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(9, 10, 15, 0.85) 0%, rgba(9, 10, 15, 0.25) 55%, transparent 100%);
+  background: linear-gradient(to top, var(--bg-scrim-strong) 0%, var(--bg-scrim-soft) 55%, transparent 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -616,18 +656,18 @@
   font-weight: 700;
 }
 
-/* Card Action Buttons (Bookmark / Remove History) with 44px tap hit-slop */
+/* Card Action Buttons (Bookmark / Remove History) with >= 44px touch target */
 .card-action-btn {
   position: absolute;
   top: 6px;
   right: 6px;
   z-index: var(--z-card-actions);
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: rgba(9, 10, 15, 0.78);
+  background: var(--bg-badge-glass);
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -639,7 +679,13 @@
 .card-action-btn::after {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: -4px;
+}
+
+@media (hover: none) {
+  .card-action-btn {
+    opacity: 0.94;
+  }
 }
 
 .card-action-btn:hover {

@@ -25,8 +25,8 @@ export function useChannels({
   const [page, setPage] = useState(initialData?.page || 1);
   const [totalPages, setTotalPages] = useState(initialData?.totalPages || 1);
   const [total, setTotal] = useState(initialData?.total || 0);
-  const [isLoading, setIsLoading] = useState(!initialData);
-  const skipInitialFetchRef = useRef(Boolean(initialData));
+  const [isLoading, setIsLoading] = useState(!initialData || initialData.channels.length === 0);
+  const skipInitialFetchRef = useRef(Boolean(initialData && initialData.channels.length > 0));
 
   const debouncedSearch = useDebounce(search, 320);
 

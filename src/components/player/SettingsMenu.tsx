@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Gauge, Maximize2, PictureInPicture2, Radio } from 'lucide-react';
 import { QualityLevel } from '@/hooks/useLiveStream';
+import { useRovingKeyboard } from '@/hooks/useRovingKeyboard';
 
 export type ObjectFit = 'contain' | 'cover' | 'fill';
 export const FIT_ORDER: ObjectFit[] = ['contain', 'cover', 'fill'];
@@ -31,7 +32,23 @@ export function SettingsMenu(props: SettingsProps) {
   const { qualityLevels, currentQuality, activeLabel, objectFit, sourceCount, currentSource } = props;
   const [view, setView] = useState<View>('main');
   const [pipSupported, setPipSupported] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const { handleKeyDown } = useRovingKeyboard<HTMLDivElement>(
+    menuRef,
+    '[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled]), button.lp-menu-back'
+  );
+
   useEffect(() => setPipSupported(!!document.pictureInPictureEnabled), []);
+
+  useEffect(() => {
+    requestAnimationFrame(() => {
+      const first = menuRef.current?.querySelector<HTMLElement>(
+        '[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled]), button.lp-menu-back'
+      );
+      first?.focus();
+    });
+  }, [view]);
 
   const qualityValue =
     currentQuality === -1
@@ -44,17 +61,50 @@ export function SettingsMenu(props: SettingsProps) {
   };
 
   return (
-    <div className="lp-menu" role="menu" onPointerUp={(e) => e.stopPropagation()}>
+    <div
+      ref={menuRef}
+      className="lp-menu"
+      role="menu"
+      aria-label="Player settings"
+      onKeyDown={handleKeyDown}
+      onPointerUp={(e) => e.stopPropagation()}
+    >
       {view === 'main' && (
         <>
-          <Row icon={<Gauge size={17} />} label="Quality" value={qualityLevels.length ? qualityValue : 'Auto'} disabled={qualityLevels.length < 2} onClick={() => setView('quality')} />
-          <Row icon={<Maximize2 size={17} />} label="Picture size" value={FIT_LABEL[objectFit]} onClick={() => setView('fit')} />
+          <Row
+            icon={<Gauge size={17} aria-hidden="true" />}
+            label="Quality"
+            value={qualityLevels.length ? qualityValue : 'Auto'}
+            disabled={qualityLevels.length < 2}
+            onClick={() => setView('quality')}
+          />
+          <Row
+            icon={<Maximize2 size={17} aria-hidden="true" />}
+            label="Picture size"
+            value={FIT_LABEL[objectFit]}
+            onClick={() => setView('fit')}
+          />
           {sourceCount > 1 && (
-            <Row icon={<Radio size={17} />} label="Source" value={`${currentSource + 1} of ${sourceCount}`} onClick={() => setView('source')} />
+            <Row
+              icon={<Radio size={17} aria-hidden="true" />}
+              label="Source"
+              value={`${currentSource + 1} of ${sourceCount}`}
+              onClick={() => setView('source')}
+            />
           )}
           {pipSupported && (
-            <button className="lp-menu-row" role="menuitem" onClick={() => { props.onTogglePip(); props.onClose(); }}>
-              <span className="icon"><PictureInPicture2 size={17} /></span>
+            <button
+              type="button"
+              className="lp-menu-row"
+              role="menuitem"
+              onClick={() => {
+                props.onTogglePip();
+                props.onClose();
+              }}
+            >
+              <span className="icon">
+                <PictureInPicture2 size={17} aria-hidden="true" />
+              </span>
               <span className="label">Picture-in-picture</span>
             </button>
           )}
@@ -63,9 +113,20 @@ export function SettingsMenu(props: SettingsProps) {
 
       {view === 'quality' && (
         <SubMenu title="Quality" onBack={() => setView('main')}>
-          <Option selected={currentQuality === -1} label="Auto" hint={activeLabel ? `Now ${activeLabel}` : 'Adjusts to your connection'} onClick={() => pick(() => props.onSelectQuality(-1))} />
+          <Option
+            selected={currentQuality === -1}
+            label="Auto"
+            hint={activeLabel ? `Now ${activeLabel}` : 'Adjusts to your connection'}
+            onClick={() => pick(() => props.onSelectQuality(-1))}
+          />
           {qualityLevels.map((lvl) => (
-            <Option key={lvl.index} selected={currentQuality === lvl.index} label={lvl.label} tag={lvl.height >= 720 ? 'HD' : undefined} onClick={() => pick(() => props.onSelectQuality(lvl.index))} />
+            <Option
+              key={lvl.index}
+              selected={currentQuality === lvl.index}
+              label={lvl.label}
+              tag={lvl.height >= 720 ? 'HD' : undefined}
+              onClick={() => pick(() => props.onSelectQuality(lvl.index))}
+            />
           ))}
         </SubMenu>
       )}
@@ -73,7 +134,13 @@ export function SettingsMenu(props: SettingsProps) {
       {view === 'fit' && (
         <SubMenu title="Picture size" onBack={() => setView('main')}>
           {FIT_ORDER.map((fit) => (
-            <Option key={fit} selected={objectFit === fit} label={FIT_LABEL[fit]} hint={FIT_HINT[fit]} onClick={() => pick(() => props.onSelectFit(fit))} />
+            <Option
+              key={fit}
+              selected={objectFit === fit}
+              label={FIT_LABEL[fit]}
+              hint={FIT_HINT[fit]}
+              onClick={() => pick(() => props.onSelectFit(fit))}
+            />
           ))}
         </SubMenu>
       )}
@@ -81,7 +148,13 @@ export function SettingsMenu(props: SettingsProps) {
       {view === 'source' && (
         <SubMenu title="Source" onBack={() => setView('main')}>
           {Array.from({ length: sourceCount }, (_, i) => (
-            <Option key={i} selected={currentSource === i} label={`Source ${i + 1}`} hint={i === 0 ? 'Primary feed' : 'Backup feed'} onClick={() => pick(() => props.onSelectSource(i))} />
+            <Option
+              key={i}
+              selected={currentSource === i}
+              label={`Source ${i + 1}`}
+              hint={i === 0 ? 'Primary feed' : 'Backup feed'}
+              onClick={() => pick(() => props.onSelectSource(i))}
+            />
           ))}
         </SubMenu>
       )}
@@ -89,13 +162,25 @@ export function SettingsMenu(props: SettingsProps) {
   );
 }
 
-function Row({ icon, label, value, onClick, disabled }: { icon: React.ReactNode; label: string; value: string; onClick: () => void; disabled?: boolean }) {
+function Row({
+  icon,
+  label,
+  value,
+  onClick,
+  disabled,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
-    <button className="lp-menu-row" role="menuitem" onClick={onClick} disabled={disabled}>
+    <button type="button" className="lp-menu-row" role="menuitem" onClick={onClick} disabled={disabled}>
       <span className="icon">{icon}</span>
       <span className="label">{label}</span>
       <span className="value">{value}</span>
-      {!disabled && <ChevronRight size={16} className="chev" />}
+      {!disabled && <ChevronRight size={16} className="chev" aria-hidden="true" />}
     </button>
   );
 }
@@ -103,18 +188,36 @@ function Row({ icon, label, value, onClick, disabled }: { icon: React.ReactNode;
 function SubMenu({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
   return (
     <>
-      <button className="lp-menu-back" onClick={onBack}>
-        <ChevronLeft size={16} /> {title}
+      <button type="button" className="lp-menu-back" onClick={onBack} aria-label={`Back from ${title}`}>
+        <ChevronLeft size={16} aria-hidden="true" /> {title}
       </button>
       <div className="lp-menu-options">{children}</div>
     </>
   );
 }
 
-function Option({ selected, label, hint, tag, onClick }: { selected: boolean; label: string; hint?: string; tag?: string; onClick: () => void }) {
+function Option({
+  selected,
+  label,
+  hint,
+  tag,
+  onClick,
+}: {
+  selected: boolean;
+  label: string;
+  hint?: string;
+  tag?: string;
+  onClick: () => void;
+}) {
   return (
-    <button className={`lp-menu-option ${selected ? 'selected' : ''}`} role="menuitemradio" aria-checked={selected} onClick={onClick}>
-      <span className="check">{selected && <Check size={15} />}</span>
+    <button
+      type="button"
+      className={`lp-menu-option ${selected ? 'selected' : ''}`}
+      role="menuitemradio"
+      aria-checked={selected}
+      onClick={onClick}
+    >
+      <span className="check">{selected && <Check size={15} aria-hidden="true" />}</span>
       <span className="text">
         <span className="label">
           {label}

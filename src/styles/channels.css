@@ -188,8 +188,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 40px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border);
@@ -220,7 +220,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   background: var(--bg-raised);
   border: 1px solid var(--border);
@@ -269,7 +269,7 @@
 
 .country-search-input {
   width: 100%;
-  height: 36px;
+  height: 44px;
   padding: 0 10px 0 32px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -284,7 +284,7 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 10px;
   background: transparent;
   border: none;
@@ -388,7 +388,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-right: 36px; /* reserve space for bookmark button */
+  padding-right: 42px; /* reserve space for 44px touch bookmark button */
 }
 
 /* Bright-neutral logo pad so both light and dark broadcaster logos remain crisp */
@@ -434,14 +434,14 @@
 
 .card-favorite-btn {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 10px;
+  right: 10px;
   z-index: var(--z-card-actions);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border);
   border-radius: 50%;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -453,7 +453,7 @@
 .card-favorite-btn::after {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: -4px;
 }
 
 .card-favorite-btn:hover {
@@ -570,7 +570,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 8px 16px;
   border-radius: var(--radius-md);
   background: var(--bg-raised);

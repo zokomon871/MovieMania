@@ -4,7 +4,8 @@ import React, { useRef } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Play, Plus, Check, Star, X } from 'lucide-react';
 import { IChannel } from '@/lib/types';
-import { getImageUrl, formatRating, FALLBACK_POSTER } from '@/lib/mediaUtils';
+import { getImageUrl, formatRating } from '@/lib/mediaUtils';
+import { SafeMediaImage } from '@/components/common/SafeMediaImage';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useGlobalPlayer } from '@/context/PlayerContext';
 
@@ -50,8 +51,8 @@ function Top10RankSvg({ rank }: { rank: number }) {
         fontSize={rank === 10 ? '96' : '116'}
         fontWeight="900"
         letterSpacing={rank === 10 ? '-6' : '0'}
-        fill="#0c0e14"
-        stroke="rgba(255,255,255,0.42)"
+        fill="var(--bg-rank-fill)"
+        stroke="var(--border-rank-stroke)"
         strokeWidth="3.5"
       >
         {rank}
@@ -148,15 +149,11 @@ export function NetflixRow({
                   className="netflix-card-link"
                 >
                   <div className="netflix-card-poster">
-                    <img
+                    <SafeMediaImage
                       src={posterSrc}
                       alt={item.title}
-                      loading="lazy"
-                      onError={(e) => {
-                        if (e.currentTarget.src !== FALLBACK_POSTER) {
-                          e.currentTarget.src = FALLBACK_POSTER;
-                        }
-                      }}
+                      fill
+                      sizes={isContinueWatching ? '(max-width: 768px) 228px, 272px' : '(max-width: 768px) 142px, 176px'}
                     />
 
                     {isTop10 ? (

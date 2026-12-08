@@ -26,6 +26,28 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const g = params.get('genre');
+    const s = params.get('sort');
+    const v = params.get('view');
+    if (g && ANIME_GENRES.includes(g)) setSelectedGenre(g);
+    if (s === 'rating' || s === 'year' || s === 'title') setSortBy(s);
+    if (v === 'grid' || v === 'rows') setViewMode(v);
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const sync = (k: string, val: string | null) => {
+      if (val) url.searchParams.set(k, val);
+      else url.searchParams.delete(k);
+    };
+    sync('genre', selectedGenre !== 'All' ? selectedGenre : null);
+    sync('sort', sortBy !== 'rating' ? sortBy : null);
+    sync('view', viewMode !== 'rows' ? viewMode : null);
+    window.history.replaceState(null, '', url.pathname + url.search);
+  }, [selectedGenre, sortBy, viewMode]);
+
   const actionAnime = useMemo(
     () =>
       initialSeries.filter(
@@ -53,7 +75,6 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
 
       setIsLoading(true);
       setFetchError(false);
-      // Always keep results scoped to Animation / Anime catalog
       const params = new URLSearchParams({ genre: 'Animation' });
       if (sortBy) params.set('sortBy', sortBy);
 
@@ -116,7 +137,8 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
 
   const heroAnimeSeries = initialSeries[0];
   const heroAnimeMovie = !heroAnimeSeries ? initialMovies[0] : undefined;
-  const top10 = initialSeries.slice(0, 10);
+  const top10Series = initialSeries.slice(0, 10);
+  const moreAnimatedSeries = initialSeries.slice(10);
   const isFiltered = selectedGenre !== 'All' || viewMode === 'grid';
   const displayedCount = isFiltered ? results.length : initialMovies.length + initialSeries.length;
 
@@ -136,13 +158,11 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
 
       {isFiltered ? (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff' }}>
+          <div className="explorer-results-header">
+            <h2 className="explorer-results-heading">
               {selectedGenre === 'All' ? 'All Anime & Animation' : `${selectedGenre} Anime & Animation`}
             </h2>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              {results.length} titles found
-            </span>
+            <span className="explorer-results-count">{results.length} titles found</span>
           </div>
 
           {isLoading ? (
@@ -183,19 +203,11 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
             badgeText="FEATURED ANIMATION"
           />
 
-          {initialSeries.length > 0 && (
-            <NetflixRow
-              title="Popular Animated Series"
-              icon={<Flame size={20} color="var(--accent-text)" />}
-              items={toRowItems(initialSeries)}
-            />
-          )}
-
-          {top10.length > 0 && (
+          {top10Series.length > 0 && (
             <NetflixRow
               title="Top 10 Animated Shows"
               icon={<Trophy size={20} color="var(--status-rating)" />}
-              items={toRowItems(top10)}
+              items={toRowItems(top10Series)}
               isTop10
             />
           )}
@@ -221,6 +233,14 @@ export function AnimeExplorer({ initialMovies, initialSeries }: Props) {
               title="Fantasy & Sci-Fi Animation"
               icon={<Compass size={20} color="var(--accent-text)" />}
               items={toRowItems(fantasyAnime)}
+            />
+          )}
+
+          {moreAnimatedSeries.length > 0 && (
+            <NetflixRow
+              title="More Popular Animation"
+              icon={<Flame size={20} color="var(--accent-text)" />}
+              items={toRowItems(moreAnimatedSeries)}
             />
           )}
         </>

@@ -13,31 +13,43 @@ import {
   Sparkles,
   Film,
   Layers,
+  Menu,
 } from 'lucide-react';
 import { ShortcutsModal } from './ShortcutsModal';
 import { GlobalSearchModal } from '@/components/common/GlobalSearchModal';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useGlobalPlayer } from '@/context/PlayerContext';
+import { useRovingKeyboard } from '@/hooks/useRovingKeyboard';
 import { ThemePicker } from './ThemePicker';
+
+type ActivePopover = 'theme' | 'menu' | null;
 
 export function Navigation() {
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [activePopover, setActivePopover] = useState<ActivePopover>(null);
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const menuListRef = useRef<HTMLDivElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
 
   const { favorites } = useFavorites();
   const { openChannel } = useGlobalPlayer();
 
+  const showProfileMenu = activePopover === 'menu';
+
+  const { handleKeyDown: handleProfileMenuKeys } = useRovingKeyboard<HTMLDivElement>(
+    menuListRef,
+    '[role="menuitem"]'
+  );
+
   const isMovies = pathname.startsWith('/movies');
   const isSeries = pathname.startsWith('/series');
   const isAnime = pathname.startsWith('/anime');
   const isFavorites = pathname.startsWith('/favorites');
-  const isHome = pathname === '/' || pathname === '/browse';
+  const isHome = pathname === '/';
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 16);
@@ -68,24 +80,28 @@ export function Navigation() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showSearchModal, showShortcuts]);
 
-  // Close profile menu on outside click or Escape
+  // Close quick menu on outside click or Escape & manage initial focus
   useEffect(() => {
     if (!showProfileMenu) return;
-    const handleClickOutside = (e: MouseEvent) => {
+    requestAnimationFrame(() => {
+      menuListRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    });
+
+    const handleClickOutside = (e: PointerEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
-        setShowProfileMenu(false);
+        setActivePopover(null);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setShowProfileMenu(false);
+        setActivePopover(null);
         profileButtonRef.current?.focus();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
     window.addEventListener('keydown', handleEsc);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
       window.removeEventListener('keydown', handleEsc);
     };
   }, [showProfileMenu]);
@@ -157,13 +173,6 @@ export function Navigation() {
           </div>
 
           <div className="global-nav-right">
-            {/* Mobile quick jump to Live TV */}
-            <Link href="/#live-directory" className="nav-mobile-live-pill" aria-label="Jump to Live TV directory">
-              <span className="nav-mobile-live-dot" aria-hidden="true" />
-              <Tv className="nav-mobile-live-icon" size={19} aria-hidden="true" />
-              <span>Live TV</span>
-            </Link>
-
             <button
               type="button"
               onClick={() => setShowSearchModal(true)}
@@ -197,29 +206,40 @@ export function Navigation() {
               <Keyboard size={18} aria-hidden="true" />
             </button>
 
-            <ThemePicker />
+            <ThemePicker
+              open={activePopover === 'theme'}
+              onOpenChange={(next) => setActivePopover(next ? 'theme' : null)}
+            />
 
             <div className="profile-menu-wrap" ref={profileMenuRef}>
               <button
                 ref={profileButtonRef}
                 type="button"
                 className="profile-avatar-btn"
-                onClick={() => setShowProfileMenu((prev) => !prev)}
+                onClick={() => setActivePopover((prev) => (prev === 'menu' ? null : 'menu'))}
                 aria-expanded={showProfileMenu}
                 aria-haspopup="menu"
-                aria-label="Account and quick menu"
+                aria-label="Browse and utilities menu"
               >
-                <span className="profile-monogram" aria-hidden="true">M</span>
+                <span className="profile-monogram" aria-hidden="true">
+                  <Menu size={15} />
+                </span>
                 <ChevronDown size={14} aria-hidden="true" />
               </button>
 
               {showProfileMenu && (
-                <div className="profile-dropdown" role="menu">
+                <div
+                  ref={menuListRef}
+                  className="profile-dropdown"
+                  role="menu"
+                  aria-label="Browse and quick actions"
+                  onKeyDown={handleProfileMenuKeys}
+                >
                   <Link
                     href="/favorites"
                     role="menuitem"
                     className="profile-dropdown-item"
-                    onClick={() => setShowProfileMenu(false)}
+                    onClick={() => setActivePopover(null)}
                   >
                     <span className="profile-dropdown-item-left">
                       <Star size={16} color="var(--accent-text)" aria-hidden="true" />
@@ -232,7 +252,7 @@ export function Navigation() {
                     href="/movies"
                     role="menuitem"
                     className="profile-dropdown-item"
-                    onClick={() => setShowProfileMenu(false)}
+                    onClick={() => setActivePopover(null)}
                   >
                     <span className="profile-dropdown-item-left">
                       <Film size={16} aria-hidden="true" />
@@ -244,7 +264,7 @@ export function Navigation() {
                     href="/series"
                     role="menuitem"
                     className="profile-dropdown-item"
-                    onClick={() => setShowProfileMenu(false)}
+                    onClick={() => setActivePopover(null)}
                   >
                     <span className="profile-dropdown-item-left">
                       <Layers size={16} aria-hidden="true" />
@@ -256,11 +276,11 @@ export function Navigation() {
                     href="/anime"
                     role="menuitem"
                     className="profile-dropdown-item"
-                    onClick={() => setShowProfileMenu(false)}
+                    onClick={() => setActivePopover(null)}
                   >
                     <span className="profile-dropdown-item-left">
                       <Sparkles size={16} aria-hidden="true" />
-                      <span>Anime</span>
+                      <span>Anime &amp; Animation</span>
                     </span>
                   </Link>
 
@@ -268,7 +288,7 @@ export function Navigation() {
                     href="/#live-directory"
                     role="menuitem"
                     className="profile-dropdown-item"
-                    onClick={() => setShowProfileMenu(false)}
+                    onClick={() => setActivePopover(null)}
                   >
                     <span className="profile-dropdown-item-left">
                       <Tv size={16} aria-hidden="true" />
@@ -281,7 +301,7 @@ export function Navigation() {
                     role="menuitem"
                     className="profile-dropdown-item"
                     onClick={() => {
-                      setShowProfileMenu(false);
+                      setActivePopover(null);
                       setShowShortcuts(true);
                     }}
                   >
@@ -292,7 +312,7 @@ export function Navigation() {
                   </button>
 
                   <div className="profile-dropdown-divider" />
-                  <div className="profile-dropdown-meta">MovieMania v2.1 • HD Cinema &amp; Live TV</div>
+                  <div className="profile-dropdown-meta">MovieMania v2 • Cinema &amp; Live TV</div>
                 </div>
               )}
             </div>

@@ -13,6 +13,7 @@ interface Props {
   iframeRef: RefObject<HTMLIFrameElement>;
   hasNextEpisode?: boolean;
   onNextEpisode?: () => void;
+  onAvailabilityChange?: (available: boolean) => void;
 }
 
 const CINESRC_ORIGIN = 'https://cinesrc.st';
@@ -26,6 +27,7 @@ export function SkipControls({
   iframeRef,
   hasNextEpisode = false,
   onNextEpisode,
+  onAvailabilityChange,
 }: Props) {
   const [segments, setSegments] = useState<SkipSegments>(EMPTY_SKIP_SEGMENTS);
   const [playback, setPlayback] = useState({ currentTime: -1, duration: 0 });
@@ -35,6 +37,7 @@ export function SkipControls({
   useEffect(() => {
     setSegments(EMPTY_SKIP_SEGMENTS);
     setPlayback({ currentTime: -1, duration: 0 });
+    onAvailabilityChange?.(false);
     if (!isCineSrc || !validId) return;
 
     const controller = new AbortController();
@@ -44,13 +47,16 @@ export function SkipControls({
       params.set('episode', String(episode));
     }
     fetch(`/api/skip-segments?${params}`, { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : EMPTY_SKIP_SEGMENTS)
+      .then((response) => (response.ok ? response.json() : EMPTY_SKIP_SEGMENTS))
       .then((data: SkipSegments) => {
-        if (!controller.signal.aborted) setSegments(data);
+        if (!controller.signal.aborted) {
+          setSegments(data);
+          onAvailabilityChange?.(Object.values(data).some(Boolean));
+        }
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [isCineSrc, validId, imdbId, type, season, episode]);
+  }, [isCineSrc, validId, imdbId, type, season, episode, onAvailabilityChange]);
 
   useEffect(() => {
     if (!isCineSrc) return;
@@ -58,7 +64,11 @@ export function SkipControls({
       if (event.origin !== CINESRC_ORIGIN || event.source !== iframeRef.current?.contentWindow) return;
       let data = event.data;
       if (typeof data === 'string') {
-        try { data = JSON.parse(data); } catch { return; }
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
       }
       if (!data || typeof data !== 'object') return;
       if (data.type !== 'cinesrc:timeupdate' && data.type !== 'cinesrc:seeked') return;
@@ -77,11 +87,9 @@ export function SkipControls({
   const action = isCineSrc
     ? getSkipAction(segments, type, playback.currentTime, playback.duration, hasNextEpisode && !!onNextEpisode)
     : null;
-  const hasSegments = Object.values(segments).some(Boolean);
-  if (!action && !hasSegments) return null;
+  if (!action) return null;
 
   const handleSkip = () => {
-    if (!action) return;
     if (action.target === 'next') {
       onNextEpisode?.();
       return;
@@ -94,16 +102,9 @@ export function SkipControls({
   };
 
   return (
-    <>
-      {action && (
-        <button type="button" className="vod-skip-action" onClick={handleSkip}>
-          {action.label}
-          <SkipForward size={18} aria-hidden="true" />
-        </button>
-      )}
-      <a className="vod-skip-credit" href="https://introdb.app/" target="_blank" rel="noopener noreferrer">
-        Skip timing data: IntroDB (ODbL)
-      </a>
-    </>
+    <button type="button" className="vod-skip-action" onClick={handleSkip}>
+      {action.label}
+      <SkipForward size={18} aria-hidden="true" />
+    </button>
   );
 }

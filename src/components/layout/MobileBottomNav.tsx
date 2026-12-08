@@ -1,26 +1,61 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Film, Layers, Sparkles, Star } from 'lucide-react';
+import { Home, Film, Layers, Tv, Star } from 'lucide-react';
 import { useFavorites } from '@/hooks/useFavorites';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { favorites } = useFavorites();
+  const [liveSectionActive, setLiveSectionActive] = useState(false);
+
+  useEffect(() => {
+    const syncHash = () => {
+      setLiveSectionActive(pathname === '/' && window.location.hash === '#live-directory');
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, [pathname]);
 
   const navItems = [
-    { href: '/', label: 'Home', icon: Home, active: pathname === '/' || pathname === '/browse' },
-    { href: '/movies', label: 'Movies', icon: Film, active: pathname.startsWith('/movies') },
-    { href: '/series', label: 'Series', icon: Layers, active: pathname.startsWith('/series') },
-    { href: '/anime', label: 'Anime', icon: Sparkles, active: pathname.startsWith('/anime') },
+    {
+      href: '/',
+      label: 'Home',
+      icon: Home,
+      active: pathname === '/' && !liveSectionActive,
+      onClick: () => setLiveSectionActive(false),
+    },
+    {
+      href: '/movies',
+      label: 'Movies',
+      icon: Film,
+      active: pathname.startsWith('/movies'),
+      onClick: () => setLiveSectionActive(false),
+    },
+    {
+      href: '/series',
+      label: 'Series',
+      icon: Layers,
+      active: pathname.startsWith('/series'),
+      onClick: () => setLiveSectionActive(false),
+    },
+    {
+      href: '/#live-directory',
+      label: 'Live TV',
+      icon: Tv,
+      active: liveSectionActive,
+      onClick: () => setLiveSectionActive(true),
+    },
     {
       href: '/favorites',
       label: 'My List',
       icon: Star,
       active: pathname.startsWith('/favorites'),
       badge: favorites.length,
+      onClick: () => setLiveSectionActive(false),
     },
   ];
 
@@ -33,6 +68,7 @@ export function MobileBottomNav() {
             <Link
               key={item.label}
               href={item.href}
+              onClick={item.onClick}
               className={`mobile-nav-item ${item.active ? 'active' : ''}`}
               aria-current={item.active ? 'page' : undefined}
             >
