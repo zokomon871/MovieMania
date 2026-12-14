@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { Flame, Trophy } from 'lucide-react';
 import { ITMDBMovie, ISeries } from '@/lib/types';
 import { CatalogGenreShelf } from '@/lib/catalogShelves';
@@ -11,6 +11,7 @@ import { SeriesCard } from '@/components/series/SeriesCard';
 import { MovieHero } from '@/components/movies/MovieHero';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { Pagination } from '@/components/common/Pagination';
 import { useCatalogRefresh } from '@/hooks/useCatalogRefresh';
 
 type CatalogItem = ITMDBMovie | ISeries;
@@ -69,10 +70,13 @@ export function CatalogExplorer({
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [sortBy, setSortBy] = useState('rating');
   const [viewMode, setViewMode] = useState<'rows' | 'grid'>('rows');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [results, setResults] = useState<CatalogItem[]>([]);
   const [shelves, setShelves] = useState<Array<CatalogGenreShelf<CatalogItem>>>(initialShelves);
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
+  const resultsTopRef = useRef<HTMLDivElement>(null);
 
   // Restore shareable explorer filters from URL cleanly on client mount
   useEffect(() => {
@@ -80,9 +84,11 @@ export function CatalogExplorer({
     const g = params.get('genre');
     const s = params.get('sort');
     const v = params.get('view');
+    const p = Number(params.get('page'));
     if (g && genres.includes(g)) setSelectedGenre(g);
     if (s === 'rating' || s === 'year' || s === 'title') setSortBy(s);
     if (v === 'grid' || v === 'rows') setViewMode(v);
+    if (Number.isInteger(p) && p >= 1 && p <= 50) setPage(p);
   }, [genres]);
 
   // Persist filters back into URL search params cleanly
@@ -92,11 +98,13 @@ export function CatalogExplorer({
       if (val) url.searchParams.set(k, val);
       else url.searchParams.delete(k);
     };
+    const filtering = selectedGenre !== 'All' || viewMode === 'grid';
     sync('genre', selectedGenre !== 'All' ? selectedGenre : null);
     sync('sort', sortBy !== 'rating' ? sortBy : null);
     sync('view', viewMode !== 'rows' ? viewMode : null);
+    sync('page', filtering && page > 1 ? String(page) : null);
     window.history.replaceState(null, '', url.pathname + url.search);
-  }, [selectedGenre, sortBy, viewMode]);
+  }, [selectedGenre, sortBy, viewMode, page]);
 
   // Fetch aggregated shelves in ONE call only if SSR didn't supply them
   useEffect(() => {
@@ -115,6 +123,7 @@ export function CatalogExplorer({
     (signal?: AbortSignal) => {
       if (selectedGenre === 'All' && viewMode === 'rows') {
         setResults([]);
+        setHasMore(false);
         setIsLoading(false);
         setFetchError(false);
         return;
@@ -126,24 +135,51 @@ export function CatalogExplorer({
       const params = new URLSearchParams();
       if (selectedGenre !== 'All') params.set('genre', selectedGenre);
       if (sortBy) params.set('sortBy', sortBy);
+      params.set('page', String(page));
 
       fetch(`${endpoint}?${params.toString()}`, { signal })
         .then((r) => {
           if (!r.ok) throw new Error('Failed to load titles');
           return r.json();
         })
-        .then((d) => setResults(d.results || []))
+        .then((d) => {
+          const items = Array.isArray(d.results) ? d.results : [];
+          setResults(items);
+          setHasMore(Boolean(d.hasMore));
+        })
         .catch((err) => {
           if (err?.name === 'AbortError') return;
           setFetchError(true);
           setResults([]);
+          setHasMore(false);
         })
         .finally(() => {
           if (!signal?.aborted) setIsLoading(false);
         });
     },
-    [kind, selectedGenre, sortBy, viewMode]
+    [kind, selectedGenre, sortBy, viewMode, page]
   );
+
+  const handleSelectGenre = (genre: string) => {
+    setSelectedGenre(genre);
+    setPage(1);
+  };
+
+  const handleSortChange = (sort: string) => {
+    setSortBy(sort);
+    setPage(1);
+  };
+
+  const handleViewModeChange = (mode: 'rows' | 'grid') => {
+    setViewMode(mode);
+    setPage(1);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || newPage > 50) return;
+    setPage(newPage);
+    resultsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -164,21 +200,23 @@ export function CatalogExplorer({
         title={pageTitle}
         genres={genres}
         selectedGenre={selectedGenre}
-        onSelectGenre={setSelectedGenre}
+        onSelectGenre={handleSelectGenre}
         sortBy={sortBy}
-        onSortChange={setSortBy}
+        onSortChange={handleSortChange}
         viewMode={viewMode}
-        onViewModeChange={setViewMode}
+        onViewModeChange={handleViewModeChange}
         totalCount={displayedCount}
       />
 
       {isFiltered ? (
-        <div>
+        <div ref={resultsTopRef}>
           <div className="explorer-results-header">
             <h2 className="explorer-results-heading">
               {selectedGenre === 'All' ? `All ${labelPlural}` : `${selectedGenre} ${labelPlural}`}
             </h2>
-            <span className="explorer-results-count">{results.length} titles found</span>
+            <span className="explorer-results-count">
+              {page > 1 || hasMore ? `Page ${page} • ${results.length} titles` : `${results.length} titles found`}
+            </span>
           </div>
 
           {isLoading ? (
@@ -190,24 +228,48 @@ export function CatalogExplorer({
               onReset={() => loadFiltered()}
             />
           ) : results.length === 0 ? (
-            <EmptyState
-              title={`No ${labelPlural.toLowerCase()} found`}
-              message={`No ${labelPlural.toLowerCase()} found for ${selectedGenre}. Try selecting another genre.`}
-              onReset={() => {
-                setSelectedGenre('All');
-                setViewMode('rows');
-              }}
-            />
-          ) : (
-            <div className="media-poster-grid">
-              {results.map((item) =>
-                kind === 'series' ? (
-                  <SeriesCard key={item.id} series={item as ISeries} />
-                ) : (
-                  <MovieCard key={item.id} movie={item as ITMDBMovie} />
-                )
+            <>
+              <EmptyState
+                title={`No ${labelPlural.toLowerCase()} found`}
+                message={
+                  page > 1
+                    ? `No more ${labelPlural.toLowerCase()} on page ${page}. Go back to the previous page or reset filters.`
+                    : `No ${labelPlural.toLowerCase()} found for ${selectedGenre}. Try selecting another genre.`
+                }
+                onReset={() => {
+                  setSelectedGenre('All');
+                  setViewMode('rows');
+                  setPage(1);
+                }}
+              />
+              {page > 1 && (
+                <Pagination
+                  page={page}
+                  hasMore={false}
+                  onPageChange={handlePageChange}
+                  ariaLabel={`${labelPlural} pagination`}
+                />
               )}
-            </div>
+            </>
+          ) : (
+            <>
+              <div className="media-poster-grid">
+                {results.map((item) =>
+                  kind === 'series' ? (
+                    <SeriesCard key={item.id} series={item as ISeries} />
+                  ) : (
+                    <MovieCard key={item.id} movie={item as ITMDBMovie} />
+                  )
+                )}
+              </div>
+              <Pagination
+                page={page}
+                hasMore={hasMore}
+                onPageChange={handlePageChange}
+                ariaLabel={`${labelPlural} pagination`}
+                disabled={isLoading}
+              />
+            </>
           )}
         </div>
       ) : (

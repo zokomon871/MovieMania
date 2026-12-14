@@ -25,8 +25,10 @@ export async function GET(req: NextRequest) {
     const page = clampInt(searchParams.get('page'), 1, 1, 50);
 
     const movies = await searchMovies(query, genre, sortBy, minRating, page);
+    const expectedPageSize = !query && !genre ? 20 : 24;
+    const hasMore = page < 50 && movies.length >= expectedPageSize;
     return NextResponse.json(
-      { results: movies },
+      { results: movies, page, hasMore },
       { headers: { ...rl.headers, 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' } }
     );
   } catch (error) {

@@ -11,15 +11,21 @@ export interface StreamHealthResult {
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-export async function checkStreamHealth(url: string, timeoutMs = 3000): Promise<StreamHealthResult> {
+export async function checkStreamHealth(
+  url: string,
+  timeoutMs = 3000,
+  useCache = true
+): Promise<StreamHealthResult> {
   if (!url || !url.startsWith('http')) {
     return { online: false, error: 'Invalid URL format' };
   }
 
   const hash = crypto.createHash('md5').update(url).digest('hex');
   const cacheKey = `stream:health:${hash}`;
-  const cached = await getCachedJson<StreamHealthResult>(cacheKey);
-  if (cached) return cached;
+  if (useCache) {
+    const cached = await getCachedJson<StreamHealthResult>(cacheKey);
+    if (cached) return cached;
+  }
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -45,7 +51,7 @@ export async function checkStreamHealth(url: string, timeoutMs = 3000): Promise<
       error: !isSuccess ? (res.status === 403 ? 'Geo-blocked (403)' : res.status === 404 ? 'Not Found (404)' : `HTTP ${res.status}`) : undefined,
     };
 
-    await setCachedJson(cacheKey, result, 18000);
+    if (useCache) await setCachedJson(cacheKey, result, 18000);
     return result;
   } catch (err: any) {
     clearTimeout(timer);
@@ -57,17 +63,21 @@ export async function checkStreamHealth(url: string, timeoutMs = 3000): Promise<
       error: isTimeout ? 'Timeout (> 3s)' : (err.message || 'Network error'),
     };
 
-    await setCachedJson(cacheKey, result, 18000);
+    if (useCache) await setCachedJson(cacheKey, result, 18000);
     return result;
   }
 }
 
-export async function checkChannelHealth(channel: IChannel, timeoutMs = 3000): Promise<{ online: boolean; workingStream?: IStream; latency?: number }> {
+export async function checkChannelHealth(
+  channel: IChannel,
+  timeoutMs = 3000,
+  useCache = true
+): Promise<{ online: boolean; workingStream?: IStream; latency?: number }> {
   const streams = channel.streams || [];
   if (streams.length === 0) return { online: false };
 
   for (const s of streams) {
-    const res = await checkStreamHealth(s.url, timeoutMs);
+    const res = await checkStreamHealth(s.url, timeoutMs, useCache);
     if (res.online) {
       return { online: true, workingStream: s, latency: res.latency };
     }

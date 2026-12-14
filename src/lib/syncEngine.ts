@@ -2,12 +2,14 @@ import { getDb, getChannelsCollection, getCategoriesCollection, getCountriesColl
 import { invalidateCachePattern } from './redis';
 import { syncMoviesPipeline } from './movieSync';
 import { IChannel, ICategory, ICountry, IStream, ILogo } from './types';
+import { checkChannelHealth } from './streamHealth';
 
 const CHANNELS_URL = 'https://iptv-org.github.io/api/channels.json';
 const STREAMS_URL = 'https://iptv-org.github.io/api/streams.json';
 const LOGOS_URL = 'https://iptv-org.github.io/api/logos.json';
 const CATEGORIES_URL = 'https://iptv-org.github.io/api/categories.json';
 const COUNTRIES_URL = 'https://iptv-org.github.io/api/countries.json';
+const HEALTH_CHECK_CONCURRENCY = 12;
 
 export interface SyncStats {
   status: 'idle' | 'syncing' | 'completed' | 'failed';
@@ -55,14 +57,14 @@ export async function runSyncPipeline(): Promise<SyncStats> {
       streamsMap.set(s.channel, list);
     }
 
-    const joinedChannels: IChannel[] = [];
+    const candidateChannels: IChannel[] = [];
     for (const ch of channelsRes) {
       if (ch.is_nsfw) continue;
       const streams = streamsMap.get(ch.id) || [];
       if (streams.length === 0) continue;
 
       const isVerified = streams.some((s) => s.url.startsWith('https://') || s.url.includes('akamaized'));
-      joinedChannels.push({
+      candidateChannels.push({
         id: ch.id,
         name: ch.name || ch.id,
         country: ch.country ? ch.country.toUpperCase() : 'INT',
@@ -77,6 +79,23 @@ export async function runSyncPipeline(): Promise<SyncStats> {
       });
     }
 
+    // IPTV-org's status is only a hint. Probe every listed stream and keep
+    // only channels with at least one stream that answers right now.
+    const joinedChannels: IChannel[] = [];
+    for (let start = 0; start < candidateChannels.length; start += HEALTH_CHECK_CONCURRENCY) {
+      const batch = candidateChannels.slice(start, start + HEALTH_CHECK_CONCURRENCY);
+      const checked = await Promise.all(
+        batch.map(async (channel) => {
+          // Reuse the same server-side health check used by /api/channels/health.
+          // Cache is disabled so a sync always tests the newly downloaded data.
+          const verified = await checkChannelHealth(channel, 3000, false);
+          if (!verified.online || !verified.workingStream) return null;
+          return { ...channel, streams: [verified.workingStream], online: true, last_checked: new Date() };
+        })
+      );
+      joinedChannels.push(...(checked.filter(Boolean) as IChannel[]));
+    }
+
     const channelsCol = await getChannelsCollection();
     const categoriesCol = await getCategoriesCollection();
     const countriesCol = await getCountriesCollection();
@@ -89,6 +108,14 @@ export async function runSyncPipeline(): Promise<SyncStats> {
       for (let i = 0; i < bulk.length; i += 1000) {
         await channelsCol.bulkWrite(bulk.slice(i, i + 1000));
       }
+    }
+
+    // Remove stale or failed channels so the database contains only the
+    // currently verified IPTV entries. If the source produced no candidates,
+    // keep the existing data rather than treating a provider outage as empty.
+    if (candidateChannels.length > 0 && joinedChannels.length > 0) {
+      const workingIds = joinedChannels.map((channel) => channel.id);
+      await channelsCol.deleteMany({ id: { $nin: workingIds } });
     }
 
     if (categoriesRes?.length > 0) {

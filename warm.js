@@ -15,10 +15,11 @@ const path = require('path');
 const { MongoClient } = require('mongodb');
 const Redis = require('ioredis');
 
-// ── 1. Load Environment Variables from .env.local ──
+// ── 1. Load Environment Variables from .env.local and .env ──
 function loadEnv() {
-  const envPath = path.resolve(process.cwd(), '.env.local');
-  if (fs.existsSync(envPath)) {
+  for (const filename of ['.env.local', '.env']) {
+    const envPath = path.resolve(process.cwd(), filename);
+    if (!fs.existsSync(envPath)) continue;
     const raw = fs.readFileSync(envPath, 'utf-8');
     for (const line of raw.split('\n')) {
       const trimmed = line.trim();
