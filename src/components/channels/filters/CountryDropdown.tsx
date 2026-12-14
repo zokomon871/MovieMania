@@ -54,7 +54,7 @@ export function CountryDropdown({
   }, [isOpen]);
 
   const fullList = [
-    { code: 'ALL', name: 'All Countries (Global)', flag: '🌐', count: totalChannels },
+    { code: 'ALL', name: 'India (All)', flag: '🇮🇳', count: totalChannels },
     ...countries.map((c) => ({ code: c.code, name: c.name, flag: c.flag || '🏳️', count: c.count || 0 })),
   ];
 

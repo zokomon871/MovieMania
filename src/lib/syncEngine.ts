@@ -3,6 +3,7 @@ import { invalidateCachePattern } from './redis';
 import { syncMoviesPipeline } from './movieSync';
 import { IChannel, ICategory, ICountry, IStream, ILogo } from './types';
 import { checkChannelHealth } from './streamHealth';
+import { ALLOWED_LIVE_COUNTRY_CODES, isAllowedLiveCountry } from './countryData';
 
 const CHANNELS_URL = 'https://iptv-org.github.io/api/channels.json';
 const STREAMS_URL = 'https://iptv-org.github.io/api/streams.json';
@@ -16,6 +17,11 @@ export interface SyncStats {
   totalChannels: number;
   totalStreams: number;
   lastSyncTime: string | null;
+  phase?: string;
+  checkedChannels?: number;
+  candidateChannels?: number;
+  workingChannels?: number;
+  progressPercent?: number;
   error?: string;
 }
 
@@ -32,7 +38,18 @@ export function getSyncStats(): SyncStats {
 
 export async function runSyncPipeline(): Promise<SyncStats> {
   if (syncStats.status === 'syncing') return syncStats;
-  syncStats = { ...syncStats, status: 'syncing', error: undefined };
+  const startedAt = Date.now();
+  syncStats = {
+    ...syncStats,
+    status: 'syncing',
+    phase: 'Fetching IPTV-org feeds',
+    checkedChannels: 0,
+    candidateChannels: 0,
+    workingChannels: 0,
+    progressPercent: 0,
+    error: undefined,
+  };
+  console.log('[Sync] [1/4] Fetching IPTV-org channels, streams, logos, categories, and countries...');
 
   try {
     await ensureIndexes();
@@ -60,6 +77,7 @@ export async function runSyncPipeline(): Promise<SyncStats> {
     const candidateChannels: IChannel[] = [];
     for (const ch of channelsRes) {
       if (ch.is_nsfw) continue;
+      if (!isAllowedLiveCountry(ch.country)) continue;
       const streams = streamsMap.get(ch.id) || [];
       if (streams.length === 0) continue;
 
@@ -81,8 +99,19 @@ export async function runSyncPipeline(): Promise<SyncStats> {
 
     // IPTV-org's status is only a hint. Probe every listed stream and keep
     // only channels with at least one stream that answers right now.
+    const totalCandidates = candidateChannels.length;
+    console.log(
+      `[Sync] [2/4] Loaded ${channelsRes.length} channels & ${streamsRes.length} streams. Verifying ${totalCandidates} candidates...`
+    );
+    syncStats = {
+      ...syncStats,
+      phase: 'Checking stream health',
+      candidateChannels: totalCandidates,
+      totalStreams: streamsRes.length,
+    };
+
     const joinedChannels: IChannel[] = [];
-    for (let start = 0; start < candidateChannels.length; start += HEALTH_CHECK_CONCURRENCY) {
+    for (let start = 0, batchIndex = 0; start < totalCandidates; start += HEALTH_CHECK_CONCURRENCY, batchIndex++) {
       const batch = candidateChannels.slice(start, start + HEALTH_CHECK_CONCURRENCY);
       const checked = await Promise.all(
         batch.map(async (channel) => {
@@ -94,7 +123,25 @@ export async function runSyncPipeline(): Promise<SyncStats> {
         })
       );
       joinedChannels.push(...(checked.filter(Boolean) as IChannel[]));
+
+      const checkedCount = Math.min(start + batch.length, totalCandidates);
+      const pct = totalCandidates > 0 ? Math.round((checkedCount / totalCandidates) * 100) : 100;
+      syncStats = {
+        ...syncStats,
+        checkedChannels: checkedCount,
+        workingChannels: joinedChannels.length,
+        progressPercent: pct,
+      };
+
+      if (batchIndex % 5 === 0 || checkedCount === totalCandidates) {
+        console.log(
+          `[Sync] [2/4] Progress: ${checkedCount}/${totalCandidates} (${pct}%) | Working: ${joinedChannels.length}`
+        );
+      }
     }
+
+    console.log(`[Sync] [3/4] Saving ${joinedChannels.length} working channels to MongoDB...`);
+    syncStats = { ...syncStats, phase: 'Saving to MongoDB' };
 
     const channelsCol = await getChannelsCollection();
     const categoriesCol = await getCategoriesCollection();
@@ -110,9 +157,9 @@ export async function runSyncPipeline(): Promise<SyncStats> {
       }
     }
 
-    // Remove stale or failed channels so the database contains only the
-    // currently verified IPTV entries. If the source produced no candidates,
-    // keep the existing data rather than treating a provider outage as empty.
+    // Remove stale, failed, or non-India channels so the database contains only
+    // currently verified India IPTV entries.
+    await channelsCol.deleteMany({ country: { $nin: ALLOWED_LIVE_COUNTRY_CODES } });
     if (candidateChannels.length > 0 && joinedChannels.length > 0) {
       const workingIds = joinedChannels.map((channel) => channel.id);
       await channelsCol.deleteMany({ id: { $nin: workingIds } });
@@ -123,22 +170,36 @@ export async function runSyncPipeline(): Promise<SyncStats> {
       await categoriesCol.insertMany(categoriesRes);
     }
     if (countriesRes?.length > 0) {
+      const allowedCountries = countriesRes.filter((c: ICountry) => isAllowedLiveCountry(c.code));
       await countriesCol.deleteMany({});
-      await countriesCol.insertMany(countriesRes);
+      if (allowedCountries.length > 0) {
+        await countriesCol.insertMany(allowedCountries);
+      }
     }
 
+    console.log('[Sync] [4/4] Refreshing top movies & clearing Redis cache...');
+    syncStats = { ...syncStats, phase: 'Refreshing cache' };
     await syncMoviesPipeline(5).catch(console.warn);
     await invalidateCachePattern('*');
 
+    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+    console.log(`[Sync] Completed in ${elapsedSec}s — ${joinedChannels.length} working channels saved.`);
+
     syncStats = {
       status: 'completed',
+      phase: 'Completed',
       totalChannels: joinedChannels.length,
       totalStreams: streamsRes.length,
+      checkedChannels: totalCandidates,
+      candidateChannels: totalCandidates,
+      workingChannels: joinedChannels.length,
+      progressPercent: 100,
       lastSyncTime: new Date().toISOString(),
     };
     return syncStats;
   } catch (err: any) {
-    syncStats = { ...syncStats, status: 'failed', error: err.message };
+    console.error('[Sync] Failed:', err?.message || err);
+    syncStats = { ...syncStats, status: 'failed', phase: 'Failed', error: err.message };
     return syncStats;
   }
 }

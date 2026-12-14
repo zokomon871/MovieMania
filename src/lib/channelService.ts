@@ -2,7 +2,7 @@ import { Filter } from 'mongodb';
 import { getChannelsCollection } from './mongodb';
 import { getCachedJson, setCachedJson } from './redis';
 import { IChannel, IChannelFilterParams, IChannelListResponse, ICategory, ICountry } from './types';
-import { getCountryFlag, getCountryName } from './countryData';
+import { ALLOWED_LIVE_COUNTRY_CODES, getCountryFlag, getCountryName, isAllowedLiveCountry } from './countryData';
 
 export async function fetchChannelsService(params: IChannelFilterParams): Promise<IChannelListResponse> {
   const search = (params.search || '').trim();
@@ -17,7 +17,11 @@ export async function fetchChannelsService(params: IChannelFilterParams): Promis
   if (cached) return cached;
 
   const collection = await getChannelsCollection();
-  const filter: Filter<IChannel> = { is_nsfw: false, online: { $ne: false } };
+  const filter: Filter<IChannel> = {
+    is_nsfw: false,
+    online: { $ne: false },
+    country: { $in: ALLOWED_LIVE_COUNTRY_CODES },
+  };
 
   if (favorites) {
     const favList = favorites.split(',').filter(Boolean);
@@ -27,6 +31,9 @@ export async function fetchChannelsService(params: IChannelFilterParams): Promis
       filter.categories = category;
     }
     if (country && country !== 'ALL') {
+      if (!isAllowedLiveCountry(country)) {
+        return { channels: [], total: 0, page, limit, totalPages: 0, hasMore: false };
+      }
       filter.country = country;
     }
     if (search) {
@@ -61,8 +68,11 @@ export async function fetchCategoriesService(country?: string): Promise<ICategor
   if (cached) return cached;
 
   const collection = await getChannelsCollection();
-  const pipeline: any[] = [{ $match: { is_nsfw: false, online: { $ne: false } } }];
+  const pipeline: any[] = [
+    { $match: { is_nsfw: false, online: { $ne: false }, country: { $in: ALLOWED_LIVE_COUNTRY_CODES } } },
+  ];
   if (countryCode && countryCode !== 'ALL') {
+    if (!isAllowedLiveCountry(countryCode)) return [];
     pipeline.push({ $match: { country: countryCode } });
   }
   pipeline.push(
@@ -79,13 +89,13 @@ export async function fetchCategoriesService(country?: string): Promise<ICategor
 }
 
 export async function fetchCountriesService(): Promise<ICountry[]> {
-  const cacheKey = 'countries:all';
+  const cacheKey = 'countries:in';
   const cached = await getCachedJson<ICountry[]>(cacheKey);
   if (cached) return cached;
 
   const collection = await getChannelsCollection();
   const pipeline = [
-    { $match: { is_nsfw: false, online: { $ne: false } } },
+    { $match: { is_nsfw: false, online: { $ne: false }, country: { $in: ALLOWED_LIVE_COUNTRY_CODES } } },
     { $group: { _id: '$country', count: { $sum: 1 } } },
     { $match: { _id: { $nin: ['', null] } } },
     { $project: { code: '$_id', name: '$_id', count: 1, _id: 0 } },

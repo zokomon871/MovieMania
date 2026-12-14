@@ -1,18 +1,14 @@
 'use client';
 
 import React from 'react';
-import { ICategory, ICountry } from '@/lib/types';
+import { ICategory } from '@/lib/types';
 import { CategoryPills } from './CategoryPills';
-import { CountryDropdown } from './CountryDropdown';
 import { Search, Star, X } from 'lucide-react';
 
 interface FilterBarProps {
   categories: ICategory[];
-  countries: ICountry[];
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
-  selectedCountry: string;
-  onSelectCountry: (code: string) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   showFavoritesOnly: boolean;
@@ -23,11 +19,8 @@ interface FilterBarProps {
 
 export function FilterBar({
   categories,
-  countries,
   selectedCategory,
   onSelectCategory,
-  selectedCountry,
-  onSelectCountry,
   searchQuery,
   onSearchChange,
   showFavoritesOnly,
@@ -37,7 +30,6 @@ export function FilterBar({
 }: FilterBarProps) {
   const hasActiveFilter =
     selectedCategory !== 'all' ||
-    selectedCountry !== 'ALL' ||
     searchQuery.trim().length > 0 ||
     showFavoritesOnly;
 
@@ -73,13 +65,6 @@ export function FilterBar({
               </button>
             )}
           </div>
-
-          <CountryDropdown
-            countries={countries}
-            selectedCountry={selectedCountry}
-            onSelectCountry={onSelectCountry}
-            totalChannels={totalChannels}
-          />
 
           <button
             type="button"

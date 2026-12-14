@@ -336,24 +336,21 @@ export function HomeClient({
           </>
         )}
 
-        <section id="live-directory" className="live-directory-section" aria-label="Global Live IPTV Channels">
+        <section id="live-directory" className="live-directory-section" aria-label="India Live IPTV Channels">
           <div className="live-directory-header">
             <div>
-              <p className="section-kicker">On air, around the world</p>
-              <h2 className="live-directory-title">Live TV directory</h2>
+              <p className="section-kicker">On air across India</p>
+              <h2 className="live-directory-title">India Live TV directory</h2>
               <p className="live-directory-subtitle">
-                Find a channel by name, category, or country.
+                Find an Indian channel by name or category.
               </p>
             </div>
           </div>
 
           <FilterBar
             categories={categories}
-            countries={countries}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
-            selectedCountry={selectedCountry}
-            onSelectCountry={setSelectedCountry}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             showFavoritesOnly={showFavoritesOnly}
