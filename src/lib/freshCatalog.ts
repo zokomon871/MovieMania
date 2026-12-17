@@ -72,9 +72,13 @@ export async function getCatalog(
 
 export async function getLatestCatalog(type: CatalogType): Promise<CinemetaMeta[]> {
   const year = new Date().getUTCFullYear();
-  const current = await getCatalog(type, 'year', `genre=${year}`);
+  const isReleased = (meta: CinemetaMeta) => {
+    const y = releaseYear(meta);
+    return y > 0 && y <= year;
+  };
+  const current = (await getCatalog(type, 'year', `genre=${year}`)).filter(isReleased);
   if (current.length >= 20) return current;
-  const previous = await getCatalog(type, 'year', `genre=${year - 1}`);
+  const previous = (await getCatalog(type, 'year', `genre=${year - 1}`)).filter(isReleased);
   const seen = new Set(current.map((item) => item.id));
   return [...current, ...previous.filter((item) => !seen.has(item.id))];
 }

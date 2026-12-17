@@ -94,24 +94,31 @@ export async function getPopularMovies(page = 1): Promise<ITMDBMovie[]> {
 
 export async function getLatestMovies(): Promise<ITMDBMovie[]> {
   const year = new Date().getUTCFullYear();
+  const isReleasedMovie = (m: ITMDBMovie) => {
+    const match = String(m.release_date || '').match(/(?:19|20)\d{2}/);
+    const y = match ? Number(match[0]) : 0;
+    return y > 0 && y <= year;
+  };
   try {
     return await loadWithMultiTierCache<ITMDBMovie[]>({
-      key: `movies:v4:latest:${year}`,
+      key: `movies:v5:latest:${year}`,
       ttlSec: 300,
       staleTtlSec: 3600,
       isUsable: (items) => Array.isArray(items) && items.length > 0,
       loader: async () => {
-        const items = (await getLatestCatalog('movie')).slice(0, 20).map(normalizeMeta);
+        const items = (await getLatestCatalog('movie')).slice(0, 20).map(normalizeMeta).filter(isReleasedMovie);
         if (items.length > 0) {
           saveDiscoveredMoviesToDb(items.map(toMovieDoc)).catch(() => {});
         }
         return items;
       },
-      fallback: () => searchMoviesFromDb('', '', 'year', 0, 1, 20),
+      fallback: async () => (await searchMoviesFromDb('', '', 'year', 0, 1, 40)).filter(isReleasedMovie).slice(0, 20),
     });
   } catch (error) {
     console.warn('[Movies] Latest feed unavailable:', error);
-    return searchMoviesFromDb('', '', 'year', 0, 1, 20).catch(() => []);
+    return searchMoviesFromDb('', '', 'year', 0, 1, 40)
+      .then((items) => items.filter(isReleasedMovie).slice(0, 20))
+      .catch(() => []);
   }
 }
 
