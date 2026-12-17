@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { Analytics } from '@vercel/analytics/next';
 import '@/styles/globals.css';
 import { LibraryProvider } from '@/context/LibraryContext';
 import { PlayerProvider } from '@/context/PlayerContext';
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Footer />
           </PlayerProvider>
         </LibraryProvider>
+        <Analytics />
       </body>
     </html>
   );
