@@ -68,27 +68,39 @@ export async function getTrendingMovies(): Promise<ITMDBMovie[]> {
   }
 }
 
+function isReleasedMovieYear(m: ITMDBMovie): boolean {
+  const year = new Date().getUTCFullYear();
+  const match = String(m.release_date || '').match(/(?:19|20)\d{2}/);
+  const y = match ? Number(match[0]) : 0;
+  return y > 0 && y <= year;
+}
+
 export async function getPopularMovies(page = 1): Promise<ITMDBMovie[]> {
   const safePage = Math.max(1, Math.min(100, Math.floor(page) || 1));
   try {
     return await loadWithMultiTierCache<ITMDBMovie[]>({
-      key: `movies:v4:popular:p${safePage}`,
+      key: `movies:v5:popular:p${safePage}`,
       ttlSec: 300,
       staleTtlSec: 3600,
       isUsable: (items) => Array.isArray(items) && items.length > 0,
       loader: async () => {
         const extra = safePage > 1 ? `skip=${(safePage - 1) * 20}` : '';
-        const items = (await getCatalog('movie', 'top', extra)).slice(0, 20).map(normalizeMeta);
+        const items = (await getCatalog('movie', 'top', extra))
+          .map(normalizeMeta)
+          .filter(isReleasedMovieYear)
+          .slice(0, 20);
         if (items.length > 0 && safePage === 1) {
           saveDiscoveredMoviesToDb(items.map(toMovieDoc)).catch(() => {});
         }
         return items;
       },
-      fallback: () => getPopularMoviesFromDb(safePage, 20),
+      fallback: async () => (await getPopularMoviesFromDb(safePage, 40)).filter(isReleasedMovieYear).slice(0, 20),
     });
   } catch (error) {
     console.warn(`[Movies] Popular feed unavailable (page ${safePage}):`, error);
-    return getPopularMoviesFromDb(safePage, 20).catch(() => []);
+    return getPopularMoviesFromDb(safePage, 40)
+      .then((items) => items.filter(isReleasedMovieYear).slice(0, 20))
+      .catch(() => []);
   }
 }
 

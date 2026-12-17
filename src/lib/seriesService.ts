@@ -57,28 +57,40 @@ export async function getTrendingSeries(limit = 20): Promise<ISeries[]> {
   }
 }
 
+function isReleasedSeriesYear(s: ISeries): boolean {
+  const year = new Date().getUTCFullYear();
+  const match = String(s.year || '').match(/(?:19|20)\d{2}/);
+  const y = match ? Number(match[0]) : 0;
+  return y > 0 && y <= year;
+}
+
 export async function getPopularSeries(page = 1, limit = 20): Promise<ISeries[]> {
   const safePage = Math.max(1, Math.min(100, Math.floor(page) || 1));
   const safeLimit = Math.max(1, Math.min(50, Math.floor(limit) || 20));
   try {
     return await loadWithMultiTierCache<ISeries[]>({
-      key: `series:v4:popular:p${safePage}:l${safeLimit}`,
+      key: `series:v5:popular:p${safePage}:l${safeLimit}`,
       ttlSec: 300,
       staleTtlSec: 3600,
       isUsable: (items) => Array.isArray(items) && items.length > 0,
       loader: async () => {
         const extra = safePage > 1 ? `skip=${(safePage - 1) * safeLimit}` : '';
-        const items = (await getCatalog('series', 'top', extra)).slice(0, safeLimit).map(normalizeMeta);
+        const items = (await getCatalog('series', 'top', extra))
+          .map(normalizeMeta)
+          .filter(isReleasedSeriesYear)
+          .slice(0, safeLimit);
         if (items.length > 0 && safePage === 1) {
           saveDiscoveredSeriesToDb(items).catch(() => {});
         }
         return items;
       },
-      fallback: () => getPopularSeriesFromDb(safePage, safeLimit),
+      fallback: async () => (await getPopularSeriesFromDb(safePage, safeLimit * 2)).filter(isReleasedSeriesYear).slice(0, safeLimit),
     });
   } catch (error) {
     console.warn(`[Series] Popular feed unavailable (page ${safePage}):`, error);
-    return getPopularSeriesFromDb(safePage, safeLimit).catch(() => []);
+    return getPopularSeriesFromDb(safePage, safeLimit * 2)
+      .then((items) => items.filter(isReleasedSeriesYear).slice(0, safeLimit))
+      .catch(() => []);
   }
 }
 
