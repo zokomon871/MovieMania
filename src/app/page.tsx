@@ -1,7 +1,7 @@
 import React from 'react';
 import { unstable_cache } from 'next/cache';
-import { getTrendingMovies, getPopularMovies, getLatestMovies } from '@/lib/tmdb';
-import { getTrendingSeries, getPopularSeries, getLatestSeries } from '@/lib/seriesService';
+import { getTrendingMovies, getPopularMovies, getLatestMovies, getUpcomingMovies } from '@/lib/tmdb';
+import { getTrendingSeries, getPopularSeries, getLatestSeries, getUpcomingSeries } from '@/lib/seriesService';
 import {
   fetchCategoriesService,
   fetchCountriesService,
@@ -10,7 +10,7 @@ import {
 import { HomeClient } from '@/components/home/HomeClient';
 import { IChannelListResponse } from '@/lib/types';
 
-export const revalidate = 300;
+export const revalidate = 180;
 
 const EMPTY_CHANNELS: IChannelListResponse = {
   channels: [],
@@ -27,9 +27,11 @@ const getCachedHomePayload = unstable_cache(
       trendingMoviesRes,
       popularMoviesRes,
       latestMoviesRes,
+      upcomingMoviesRes,
       trendingSeriesRes,
       popularSeriesRes,
       latestSeriesRes,
+      upcomingSeriesRes,
       categoriesRes,
       countriesRes,
       sportsRes,
@@ -38,9 +40,11 @@ const getCachedHomePayload = unstable_cache(
       getTrendingMovies(),
       getPopularMovies(1),
       getLatestMovies(),
+      getUpcomingMovies(12),
       getTrendingSeries(20),
       getPopularSeries(1, 20),
       getLatestSeries(20),
+      getUpcomingSeries(12),
       fetchCategoriesService(),
       fetchCountriesService(),
       fetchChannelsService({ category: 'sports', limit: 15 }),
@@ -51,9 +55,11 @@ const getCachedHomePayload = unstable_cache(
       trendingMovies: trendingMoviesRes.status === 'fulfilled' ? trendingMoviesRes.value : [],
       popularMovies: popularMoviesRes.status === 'fulfilled' ? popularMoviesRes.value : [],
       latestMovies: latestMoviesRes.status === 'fulfilled' ? latestMoviesRes.value : [],
+      upcomingMovies: upcomingMoviesRes.status === 'fulfilled' ? upcomingMoviesRes.value : [],
       trendingSeries: trendingSeriesRes.status === 'fulfilled' ? trendingSeriesRes.value : [],
       popularSeries: popularSeriesRes.status === 'fulfilled' ? popularSeriesRes.value : [],
       latestSeries: latestSeriesRes.status === 'fulfilled' ? latestSeriesRes.value : [],
+      upcomingSeries: upcomingSeriesRes.status === 'fulfilled' ? upcomingSeriesRes.value : [],
       categories: categoriesRes.status === 'fulfilled' ? categoriesRes.value : [],
       countries: countriesRes.status === 'fulfilled' ? countriesRes.value : [],
       sportsChannels: sportsRes.status === 'fulfilled' ? sportsRes.value.channels : [],
@@ -61,8 +67,8 @@ const getCachedHomePayload = unstable_cache(
         initialChannelsRes.status === 'fulfilled' ? initialChannelsRes.value : EMPTY_CHANNELS,
     };
   },
-  ['home-catalog-v2'],
-  { revalidate: 300, tags: ['catalog', 'channels'] }
+  ['home-catalog-v3'],
+  { revalidate: 180, tags: ['catalog', 'channels'] }
 );
 
 export default async function HomePage() {

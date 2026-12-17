@@ -6,7 +6,7 @@ import {
   getSeriesByIdFromDb,
   saveDiscoveredSeriesToDb,
 } from './seriesDb';
-import { getCatalog, getLatestCatalog, recentPopular } from './freshCatalog';
+import { getCatalog, getLatestCatalog, getUpcomingCatalog, recentPopular } from './freshCatalog';
 import { loadWithMultiTierCache } from './multiTierCache';
 import { getCircuitBreaker } from '@/infra/circuitBreaker';
 
@@ -102,6 +102,30 @@ export async function getLatestSeries(limit = 20): Promise<ISeries[]> {
     });
   } catch (error) {
     console.warn('[Series] Latest feed unavailable:', error);
+    return searchSeriesFromDb('', '', 'year', 0, 1, safeLimit).catch(() => []);
+  }
+}
+
+export async function getUpcomingSeries(limit = 20): Promise<ISeries[]> {
+  const safeLimit = Math.max(1, Math.min(40, Math.floor(limit) || 20));
+  const year = new Date().getUTCFullYear();
+  try {
+    return await loadWithMultiTierCache<ISeries[]>({
+      key: `series:v4:upcoming:${year}:l${safeLimit}`,
+      ttlSec: 300,
+      staleTtlSec: 3600,
+      isUsable: (items) => Array.isArray(items) && items.length > 0,
+      loader: async () => {
+        const items = (await getUpcomingCatalog('series', safeLimit)).map(normalizeMeta);
+        if (items.length > 0) {
+          saveDiscoveredSeriesToDb(items).catch(() => {});
+        }
+        return items;
+      },
+      fallback: () => searchSeriesFromDb('', '', 'year', 0, 1, safeLimit),
+    });
+  } catch (error) {
+    console.warn('[Series] Upcoming feed unavailable:', error);
     return searchSeriesFromDb('', '', 'year', 0, 1, safeLimit).catch(() => []);
   }
 }

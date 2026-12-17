@@ -88,3 +88,53 @@ export function recentPopular(metas: CinemetaMeta[], limit = 20): CinemetaMeta[]
     return year >= minYear && year <= currentYear;
   }).slice(0, limit);
 }
+
+/** Keeps only future/upcoming releases (strictly after the current calendar year), preserving order without duplicates. */
+export function filterUpcomingReleases(metas: CinemetaMeta[], limit = 20): CinemetaMeta[] {
+  const currentYear = new Date().getUTCFullYear();
+  const seen = new Set<string>();
+  const upcoming: CinemetaMeta[] = [];
+  for (const meta of metas) {
+    const id = meta?.id ? String(meta.id) : '';
+    if (!id || seen.has(id)) continue;
+    const year = releaseYear(meta);
+    if (year > currentYear) {
+      seen.add(id);
+      upcoming.push(meta);
+      if (upcoming.length >= limit) break;
+    }
+  }
+  return upcoming;
+}
+
+/** Fetches upcoming releases for next year (and year+2 / top future entries) from Cinemeta. */
+export async function getUpcomingCatalog(type: CatalogType, limit = 20): Promise<CinemetaMeta[]> {
+  const currentYear = new Date().getUTCFullYear();
+  const [nextYearRes, topRes] = await Promise.allSettled([
+    getCatalog(type, 'year', `genre=${currentYear + 1}`),
+    getCatalog(type, 'top'),
+  ]);
+
+  const nextYearItems = nextYearRes.status === 'fulfilled' ? nextYearRes.value : [];
+  const topFutureItems = topRes.status === 'fulfilled' ? filterUpcomingReleases(topRes.value, limit) : [];
+
+  const merged = new Map<string, CinemetaMeta>();
+  for (const item of [...topFutureItems, ...nextYearItems]) {
+    const id = item?.id ? String(item.id) : '';
+    if (!id || merged.has(id)) continue;
+    merged.set(id, item);
+    if (merged.size >= limit) break;
+  }
+
+  if (merged.size < limit) {
+    const yearAfterNext = await getCatalog(type, 'year', `genre=${currentYear + 2}`).catch(() => []);
+    for (const item of yearAfterNext) {
+      const id = item?.id ? String(item.id) : '';
+      if (!id || merged.has(id)) continue;
+      merged.set(id, item);
+      if (merged.size >= limit) break;
+    }
+  }
+
+  return Array.from(merged.values());
+}

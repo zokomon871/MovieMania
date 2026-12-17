@@ -6,7 +6,7 @@ import {
   getMovieByIdFromDb,
   saveDiscoveredMoviesToDb,
 } from './movieService';
-import { getCatalog, getLatestCatalog, recentPopular } from './freshCatalog';
+import { getCatalog, getLatestCatalog, getUpcomingCatalog, recentPopular } from './freshCatalog';
 import { loadWithMultiTierCache } from './multiTierCache';
 import { getCircuitBreaker } from '@/infra/circuitBreaker';
 
@@ -112,6 +112,30 @@ export async function getLatestMovies(): Promise<ITMDBMovie[]> {
   } catch (error) {
     console.warn('[Movies] Latest feed unavailable:', error);
     return searchMoviesFromDb('', '', 'year', 0, 1, 20).catch(() => []);
+  }
+}
+
+export async function getUpcomingMovies(limit = 20): Promise<ITMDBMovie[]> {
+  const safeLimit = Math.max(1, Math.min(40, Math.floor(limit) || 20));
+  const year = new Date().getUTCFullYear();
+  try {
+    return await loadWithMultiTierCache<ITMDBMovie[]>({
+      key: `movies:v4:upcoming:${year}:l${safeLimit}`,
+      ttlSec: 300,
+      staleTtlSec: 3600,
+      isUsable: (items) => Array.isArray(items) && items.length > 0,
+      loader: async () => {
+        const items = (await getUpcomingCatalog('movie', safeLimit)).map(normalizeMeta);
+        if (items.length > 0) {
+          saveDiscoveredMoviesToDb(items.map(toMovieDoc)).catch(() => {});
+        }
+        return items;
+      },
+      fallback: () => searchMoviesFromDb('', '', 'year', 0, 1, safeLimit),
+    });
+  } catch (error) {
+    console.warn('[Movies] Upcoming feed unavailable:', error);
+    return searchMoviesFromDb('', '', 'year', 0, 1, safeLimit).catch(() => []);
   }
 }
 

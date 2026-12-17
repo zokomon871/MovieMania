@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Trophy, Layers, Tv, History, Film, Sparkles } from 'lucide-react';
+import { Flame, Trophy, Layers, Tv, History, Film, Sparkles, Calendar } from 'lucide-react';
 import {
   NetflixBillboard,
   BillboardItem,
@@ -23,9 +23,11 @@ interface HomeClientProps {
   trendingMovies: ITMDBMovie[];
   popularMovies: ITMDBMovie[];
   latestMovies: ITMDBMovie[];
+  upcomingMovies?: ITMDBMovie[];
   trendingSeries: ISeries[];
   popularSeries: ISeries[];
   latestSeries: ISeries[];
+  upcomingSeries?: ISeries[];
   sportsChannels: IChannel[];
   categories: ICategory[];
   countries: ICountry[];
@@ -36,9 +38,11 @@ export function HomeClient({
   trendingMovies,
   popularMovies,
   latestMovies,
+  upcomingMovies = [],
   trendingSeries,
   popularSeries,
   latestSeries,
+  upcomingSeries = [],
   sportsChannels,
   categories,
   countries,
@@ -227,6 +231,34 @@ export function HomeClient({
     year: String(s.year || '').substring(0, 4),
   }));
 
+  const upcomingItems: RowMediaItem[] = useMemo(() => {
+    const movies: RowMediaItem[] = upcomingMovies.map((m) => ({
+      id: String(m.id),
+      type: 'movie',
+      title: m.title,
+      poster: m.poster_path,
+      backdrop: m.backdrop_path,
+      rating: m.vote_average,
+      year: String(m.release_date || '').substring(0, 4),
+    }));
+    const series: RowMediaItem[] = upcomingSeries.map((s) => ({
+      id: String(s.id),
+      type: 'series',
+      title: s.title,
+      poster: s.poster,
+      backdrop: s.backdrop,
+      rating: s.rating,
+      year: String(s.year || '').substring(0, 4),
+    }));
+    const mixed: RowMediaItem[] = [];
+    const maxLen = Math.max(movies.length, series.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (movies[i]) mixed.push(movies[i]);
+      if (series[i]) mixed.push(series[i]);
+    }
+    return mixed;
+  }, [upcomingMovies, upcomingSeries]);
+
   const sportsRowItems: RowMediaItem[] = sportsChannels.map((c) => ({
     id: c.id,
     type: 'channel',
@@ -321,6 +353,15 @@ export function HomeClient({
                 items={top10Series}
                 isTop10
                 viewAllHref="/series"
+              />
+            )}
+
+            {upcomingItems.length > 0 && (
+              <NetflixRow
+                title="Upcoming Movies & TV Shows"
+                icon={<Calendar size={20} color="var(--accent-text)" />}
+                items={upcomingItems}
+                viewAllHref="/movies"
               />
             )}
 

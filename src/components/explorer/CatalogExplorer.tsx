@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef, ReactNode } from 'react';
-import { Flame, Trophy } from 'lucide-react';
+import { Flame, Trophy, Calendar } from 'lucide-react';
 import { ITMDBMovie, ISeries } from '@/lib/types';
 import { CatalogGenreShelf } from '@/lib/catalogShelves';
 import { NetflixSubNav } from '@/components/common/NetflixSubNav';
@@ -26,6 +26,7 @@ interface CatalogExplorerProps {
   initialTrending: CatalogItem[];
   initialPopular: CatalogItem[];
   initialLatest: CatalogItem[];
+  initialUpcoming?: CatalogItem[];
   initialShelves?: Array<CatalogGenreShelf<any>>;
   shelfIcon?: ReactNode;
 }
@@ -63,6 +64,7 @@ export function CatalogExplorer({
   initialTrending,
   initialPopular,
   initialLatest,
+  initialUpcoming = [],
   initialShelves = [],
   shelfIcon,
 }: CatalogExplorerProps) {
@@ -191,7 +193,7 @@ export function CatalogExplorer({
   const isFiltered = selectedGenre !== 'All' || viewMode === 'grid';
   const displayedCount = isFiltered
     ? results.length
-    : new Set([...initialTrending, ...initialPopular, ...initialLatest].map((i) => i.id)).size;
+    : new Set([...initialTrending, ...initialPopular, ...initialLatest, ...initialUpcoming].map((i) => i.id)).size;
   const labelPlural = kind === 'series' ? 'TV Shows' : 'Movies';
 
   return (
@@ -288,6 +290,14 @@ export function CatalogExplorer({
 
           {initialLatest.length > 0 && (
             <NetflixRow title={`Latest ${labelPlural}`} items={toRowItems(kind, initialLatest)} />
+          )}
+
+          {initialUpcoming.length > 0 && (
+            <NetflixRow
+              title={`Upcoming ${labelPlural}`}
+              icon={<Calendar size={20} color="var(--accent-text)" />}
+              items={toRowItems(kind, initialUpcoming)}
+            />
           )}
 
           {top10.length > 0 && (

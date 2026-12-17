@@ -27,6 +27,7 @@ interface Props {
   initialTrending: ITMDBMovie[];
   initialPopular: ITMDBMovie[];
   initialLatest: ITMDBMovie[];
+  initialUpcoming?: ITMDBMovie[];
   initialShelves?: Array<CatalogGenreShelf<ITMDBMovie>>;
 }
 
@@ -35,6 +36,7 @@ export function MoviesExplorer({
   initialTrending,
   initialPopular,
   initialLatest,
+  initialUpcoming = [],
   initialShelves = [],
 }: Props) {
   return (
@@ -47,6 +49,7 @@ export function MoviesExplorer({
       initialTrending={initialTrending}
       initialPopular={initialPopular}
       initialLatest={initialLatest}
+      initialUpcoming={initialUpcoming}
       initialShelves={initialShelves}
       shelfIcon={<Film size={20} color="var(--accent-text)" />}
     />

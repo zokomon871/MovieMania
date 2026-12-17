@@ -25,6 +25,7 @@ interface Props {
   initialTrending: ISeries[];
   initialPopular: ISeries[];
   initialLatest: ISeries[];
+  initialUpcoming?: ISeries[];
   initialShelves?: Array<CatalogGenreShelf<ISeries>>;
 }
 
@@ -32,6 +33,7 @@ export function SeriesExplorer({
   initialTrending,
   initialPopular,
   initialLatest,
+  initialUpcoming = [],
   initialShelves = [],
 }: Props) {
   const heroSeries = initialLatest[0] || initialTrending[0] || initialPopular[0];
@@ -46,6 +48,7 @@ export function SeriesExplorer({
       initialTrending={initialTrending}
       initialPopular={initialPopular}
       initialLatest={initialLatest}
+      initialUpcoming={initialUpcoming}
       initialShelves={initialShelves}
       shelfIcon={<Tv size={20} color="var(--accent-text)" />}
     />
